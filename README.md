@@ -58,7 +58,7 @@ GitHub builds the image for amd64 and arm64 after every push to `main`, once the
 - **"Changes" means a deploy would do something.** Compose v2 tells Stackyard exactly which services changed. Other tools cannot, so Stackyard says "Files edited" when a file is newer than the container. After a change that matters to no container, such as a comment, that note stays until you pull and redeploy.
 - **Pull and redeploy** is `pull`, then `up -d --remove-orphans`. It stops if a pull fails, so a bad tag never takes down what is running. For a single service it leaves orphans alone.
 - **Deploy** is `up -d`. It lists containers the file no longer mentions, but keeps them.
-- **Logs** stream live, for one container or the whole stack.
+- **Logs** stream live. Click a container to see its own.
 - **Two stacks cannot share a project name** on one engine. Stackyard refuses to act on the second one, because it would replace the first one's containers.
 - **Removing a stack** from the dashboard leaves its files and containers alone.
 

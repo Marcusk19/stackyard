@@ -1,13 +1,10 @@
 package compose
 
 import (
-	"bytes"
-	"io"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 )
@@ -170,17 +167,5 @@ func TestOnlyWholeStackRedeployRemovesOrphans(t *testing.T) {
 		if got != tc.want {
 			t.Errorf("%s %v: got %v", tc.a, tc.services, got)
 		}
-	}
-}
-
-func TestPrefixerKeepsLinesWhole(t *testing.T) {
-	var out bytes.Buffer
-	var mu sync.Mutex
-	a, b := &prefixer{mu: &mu, w: &out, prefix: "a | "}, &prefixer{mu: &mu, w: &out, prefix: "b | "}
-	io.WriteString(a, "one\ntw")
-	io.WriteString(b, "x\n")
-	io.WriteString(a, "o\n")
-	if got := out.String(); got != "a | one\nb | x\na | two\n" {
-		t.Errorf("got %q", got)
 	}
 }

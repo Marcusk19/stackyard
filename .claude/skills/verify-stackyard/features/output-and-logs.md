@@ -13,15 +13,14 @@ The panel at the bottom of a stack page shows what a job prints while it runs an
 - `logs-ended` shows the logs of a stopped container and adds `(ended)` to the title.
 - `panel-close` closes the panel without stopping the job.
 - `panel-follow` keeps the newest line in view, until the user scrolls up.
-- `stack-logs` streams every container of the stack in one panel, each line starting with its service.
+- `logs-click` opens the logs of the container that was clicked, and only those. Its row stays highlighted.
 
 ## How to get to it (user POV)
 
 - Job output: press any action on a stack page, such as **Deploy**, or **Pull and redeploy** in the **All stacks** table. The table takes you to the stack page.
 - Earlier output: **More > Show last output** on the stack page. It is only in the menu once the stack has had a job since Stackyard started.
-- Logs: **Logs** on a container's row in the **Services** tab.
+- Logs: click anywhere on a container's row in the **Services** tab, except on a port, which opens the port.
 - Close: **✕** at the right of the panel.
-- Choose `Logs` at the top of a stack page for all containers together.
 
 ## Driving it with playwright-cli
 
@@ -56,6 +55,18 @@ $S/ui.sh $RUN open
   $CLI exec $WORKER sh -c 'echo live-check > /proc/1/fd/1'
   $S/ui.sh $RUN wait "locator('.console pre', { hasText: 'live-check' })"
   $S/ui.sh $RUN shot logs-live
+  ```
+
+- **Click another container, on an empty spot of its row.** The title changes to `Logs: <web container>` and no `tick` line is left. The last command prints the highlighted row, which is `web`. Then go back to the worker.
+
+  ```sh
+  $S/ui.sh $RUN run-code "async page => { const b = await page.locator('.container-row', { hasText: '$RUN-demo-web-1' }).boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2) }"
+  $S/ui.sh $RUN wait "$(title "Logs: $RUN-demo-web-1")"
+  $S/ui.sh $RUN --raw eval "() => document.querySelector('.console pre').innerText"
+  $S/ui.sh $RUN --raw eval "() => [...document.querySelectorAll('.container-row.on')].map(r => r.innerText).join()"
+  $S/ui.sh $RUN shot logs-click
+  $S/ui.sh $RUN click "$(row $WORKER).getByRole('button', { name: 'Logs' })"
+  $S/ui.sh $RUN wait "locator('.console pre', { hasText: 'live-check' })"
   ```
 
 - **Scroll up, then return.** `gap` prints how far the view is from the last line. It is 0 while following. After scrolling up, `top` stays the same and `below` grows as lines arrive. Back at the end it is 0 again.
@@ -166,15 +177,6 @@ $S/ui.sh $RUN open
   $CLI logs --tail 5 $WORKER
   $S/stop.sh $RUN
   ```
-
-**Logs of the whole stack.** With the stack running, open its page. Lines from `web` and `worker` arrive in one panel, and it keeps growing.
-
-```sh
-$S/ui.sh $RUN click "locator('.page-head').getByRole('button', { name: 'Logs', exact: true })"
-$S/ui.sh $RUN wait "locator('.console header strong', { hasText: 'Logs: all containers' })"
-$S/ui.sh $RUN wait "locator('.console pre', { hasText: /worker.*tick/ })"
-$S/ui.sh $RUN shot stack-logs
-```
 
 ## Gotchas
 

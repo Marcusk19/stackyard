@@ -99,8 +99,15 @@ td.right { text-align: right; }
 .services article + article { border-top: 1px solid var(--line); }
 .service-head, .container-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .service-head code { color: var(--muted); overflow-wrap: anywhere; }
-.container-row { font-size: 13px; }
-.cname { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+.container-row { font-size: 13px; position: relative; margin: 0 -8px; padding: 6px 8px; border-radius: 6px; }
+.container-row:hover, .container-row.on { background: var(--raised); }
+.cname, .cname:hover { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; white-space: normal; text-align: left; min-height: 0; padding: 0; border: 0; background: none; color: inherit; }
+.cname::after { content: ''; position: absolute; inset: 0; border-radius: 6px; }
+.cname:focus-visible { outline: none; }
+.cname:focus-visible::after { outline: 2px solid var(--accent); }
+.logs-hint { color: var(--muted); font-weight: 500; }
+.container-row:hover .logs-hint, .container-row.on .logs-hint { color: inherit; }
+.ports a { position: relative; z-index: 1; }
 .ports { display: flex; gap: 10px; flex-wrap: wrap; flex: 1; font-variant-numeric: tabular-nums; }
 
 .configure { display: flex; flex-direction: column; gap: 10px; flex: 1; }

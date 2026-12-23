@@ -131,7 +131,6 @@ export function StackPage({ id, tab, engines, version, startedJob, onChanged, dr
         <span class="grow" />
         <button class={stack.pending ? 'primary' : ''} disabled={busy} onClick={() => run('deploy')}>Deploy</button>
         <button class={stack.pending ? '' : 'primary'} disabled={busy} onClick={() => run('redeploy')}>Pull and redeploy</button>
-        <button disabled={!stack.total || stack.status === 'down' || !!errorTitle[stack.status]} onClick={() => setView({ kind: 'stack-logs' })}>Logs</button>
         <Menu label="More">
           <button disabled={busy} onClick={() => run('pull')}>Pull images only</button>
           <button disabled={busy} onClick={() => run('restart')}>Restart</button>
@@ -160,7 +159,7 @@ export function StackPage({ id, tab, engines, version, startedJob, onChanged, dr
       {stack.error && <Notice><strong>{errorTitle[stack.status]}</strong><pre>{stack.error}</pre></Notice>}
 
       {tab === 'services'
-        ? <Services stack={stack} busy={busy} onRun={run} onConfigure={configure} onLogs={container => setView({ kind: 'logs', container })} />
+        ? <Services stack={stack} busy={busy} onRun={run} onConfigure={configure} logsOf={view?.kind === 'logs' ? view.container.id : ''} onLogs={container => setView({ kind: 'logs', container })} />
         : <Configure id={id} drafts={drafts} selected={selected} onSelect={setSelected} saving={saving} problem={problem} busy={busy}
             getText={name => latest.current[name].text} onText={setText} onSave={save} onDiscard={discard} onOverwrite={overwrite}
             onSaveAndDeploy={async () => { if (await save()) await run('deploy') }} />}
@@ -193,8 +192,8 @@ function why(s: Service): string {
   return reasons.join(' ')
 }
 
-function Services({ stack, busy, onRun, onConfigure, onLogs }: {
-  stack: Stack; busy: boolean; onRun: (a: Action, s: string[]) => void; onConfigure: (s: string) => void; onLogs: (c: Container) => void
+function Services({ stack, busy, onRun, onConfigure, logsOf, onLogs }: {
+  stack: Stack; busy: boolean; onRun: (a: Action, s: string[]) => void; onConfigure: (s: string) => void; logsOf: string; onLogs: (c: Container) => void
 }) {
   if (stack.status === 'invalid' && !stack.leftovers.length) return <p><a href={`#/stack/${stack.id}/configure`}>Open the configuration</a> to fix it.</p>
   return (
@@ -211,7 +210,7 @@ function Services({ stack, busy, onRun, onConfigure, onLogs }: {
               <button disabled={busy} onClick={() => onRun('redeploy', [s.name])}>Pull and redeploy</button>
               {s.containers.length > 0 && <button disabled={busy} onClick={() => onRun('restart', [s.name])}>Restart</button>}
             </div>
-            {s.containers.map(c => <ContainerRow key={c.id} c={c} onLogs={onLogs} />)}
+            {s.containers.map(c => <ContainerRow key={c.id} c={c} open={c.id === logsOf} onLogs={onLogs} />)}
             {!s.containers.length && <p class="muted">{s.profiles?.length ? `Only runs with profile ${s.profiles.join(' or ')}.` : stack.status === 'unknown' ? 'State unknown.' : 'Not deployed yet.'}</p>}
           </article>
         ))}
@@ -224,7 +223,7 @@ function Services({ stack, busy, onRun, onConfigure, onLogs }: {
               <span class="grow" />
               {stack.status !== 'invalid' && <button disabled={busy} onClick={() => onRun('cleanup', [])}>Deploy and remove these</button>}
             </div>
-            {stack.leftovers.map(c => <ContainerRow key={c.id} c={c} onLogs={onLogs} />)}
+            {stack.leftovers.map(c => <ContainerRow key={c.id} c={c} open={c.id === logsOf} onLogs={onLogs} />)}
           </article>
         </section>
       )}
@@ -232,18 +231,19 @@ function Services({ stack, busy, onRun, onConfigure, onLogs }: {
   )
 }
 
-function ContainerRow({ c, onLogs }: { c: Container; onLogs: (c: Container) => void }) {
+function ContainerRow({ c, open, onLogs }: { c: Container; open: boolean; onLogs: (c: Container) => void }) {
   return (
-    <div class="container-row">
+    <div class={open ? 'container-row on' : 'container-row'}>
       <ContainerState c={c} />
-      <span class="cname">{c.name}</span>
+      {/* Covers the whole row, so a click anywhere but on a port opens the logs. */}
+      <button class="cname" aria-label={`Logs: ${c.name}`} aria-pressed={open} onClick={() => onLogs(c)}>{c.name}</button>
       <span class="ports">
         {c.ports.map(p => p.container.endsWith('/tcp')
           ? <a key={p.host + p.container} href={`http://${location.hostname}:${p.host}`} target="_blank" rel="noreferrer">{p.host}→{p.container.replace('/tcp', '')}</a>
           : <span key={p.host + p.container}>{p.host}→{p.container}</span>)}
       </span>
       <span class="muted num">{c.state === 'running' && `Up ${ago(c.started)}`}{c.restarts > 0 && `, ${c.restarts} restarts`}</span>
-      <button class="quiet" onClick={() => onLogs(c)}>Logs</button>
+      <span class="logs-hint" aria-hidden="true">Logs</span>
     </div>
   )
 }
