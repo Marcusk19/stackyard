@@ -8,6 +8,7 @@
 - `redeploy-overview` does the same from the "All stacks" table and opens the stack's page.
 - `redeploy-service` pulls and recreates one service.
 - `pull-only` downloads images and leaves containers alone.
+- `redeploy-orphans` removes containers of services that are no longer in the file, for the whole stack only.
 - `redeploy-bad-tag` leaves running containers untouched when an image cannot be pulled, and says "Failed".
 
 ## How to get to it (user POV)
@@ -96,6 +97,26 @@ $S/ui.sh $RUN wait "locator('.console header strong', { hasText: /^Redeployed: t
 tagged; facts | tee "$T/new"
 ```
 
+- **Orphans.** A service called `extra` is deployed and then taken out of the file. `Deploy` and a redeploy of only `web` leave its container running, so the first two `orphan` lines name it. A redeploy of the whole stack removes it, so the last `orphan` line is empty.
+
+```sh
+orphan() { echo "orphan after $1: $($CLI ps -a --format '{{.Names}}' | grep "^$RUN-demo[-_]extra")"; $S/ui.sh $RUN click "getByRole('button', { name: 'Close panel' })"; }
+awk '/^services:/ {print; print "  extra:\n    image: docker.io/library/busybox:1.36.0\n    command: sleep 3600"; next} 1' "$T/good.yaml" > "$DIR/compose.yaml"
+$S/ui.sh $RUN click "getByRole('button', { name: 'Close panel' })"
+$S/ui.sh $RUN click "getByRole('button', { name: 'Deploy', exact: true })"
+$S/ui.sh $RUN wait "locator('.console header strong', { hasText: /^Deployed: the whole stack/ })" 60
+$S/ui.sh $RUN click "getByRole('button', { name: 'Close panel' })"
+cp "$T/good.yaml" "$DIR/compose.yaml"
+$S/ui.sh $RUN click "getByRole('button', { name: 'Deploy', exact: true })"
+$S/ui.sh $RUN wait "locator('.console header strong', { hasText: /^Deployed: the whole stack/ })" 60; orphan deploy
+$S/ui.sh $RUN click "locator('article', { hasText: /^web/ }).getByRole('button', { name: 'Pull and redeploy' })"
+$S/ui.sh $RUN wait "locator('.console header strong', { hasText: /^Redeployed: web/ })" 60; orphan service
+$S/ui.sh $RUN click "locator('.page-head').getByRole('button', { name: 'Pull and redeploy' })"
+$S/ui.sh $RUN wait "locator('.console header strong', { hasText: /^Redeployed: the whole stack/ })" 60
+$S/ui.sh $RUN shot orphan-removed; orphan stack
+facts | tee "$T/new"
+```
+
 - **Bad tag, every way in.** The tag does not exist. Each action ends in "Failed (…)", and the output names `no-such-tag`. After each one `diff` prints nothing: same containers, same start time.
 
 ```sh
@@ -103,7 +124,6 @@ sed 's/busybox:1\.36\.0/busybox:no-such-tag/' "$DIR/compose.yaml" > "$T/bad.yaml
 failed() { $S/ui.sh $RUN wait "locator('.console header strong', { hasText: /^Failed/ })" 60 &&
   $S/ui.sh $RUN wait "locator('.console pre', { hasText: 'no-such-tag' })" && facts | diff "$T/new" - && echo "untouched after $1"
   $S/ui.sh $RUN shot "bad-tag-$1"; $S/ui.sh $RUN click "getByRole('button', { name: 'Close panel' })"; }
-$S/ui.sh $RUN click "getByRole('button', { name: 'Close panel' })"
 $S/ui.sh $RUN click "locator('.page-head').getByRole('button', { name: 'Pull and redeploy' })"; failed stack
 $S/ui.sh $RUN click "locator('article', { hasText: /^worker/ }).getByRole('button', { name: 'Pull and redeploy' })"; failed service
 $S/ui.sh $RUN click "getByRole('button', { name: 'Deploy', exact: true })"; failed deploy
