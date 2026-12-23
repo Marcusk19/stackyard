@@ -3,6 +3,7 @@ package server
 import (
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Marcusk19/stackyard/internal/compose"
+	"github.com/Marcusk19/stackyard/internal/jobs"
 	"github.com/Marcusk19/stackyard/internal/stack"
 )
 
@@ -141,5 +143,111 @@ func TestWillNotStopItself(t *testing.T) {
 		if got := s.hostsUs(compose.Model{Name: tc.project}, tc.action, tc.services, list); got != tc.want {
 			t.Errorf("%+v: got %v", tc, got)
 		}
+	}
+}
+
+func TestContainerFoldersOnlyFromThisStack(t *testing.T) {
+	mine := compose.Container{ID: "aa", State: "running"}
+	old := compose.Container{ID: "bb", State: "exited"}
+	v := stackView{Services: []serviceView{{Containers: []compose.Container{mine}}}, Leftovers: []compose.Container{old}}
+	for id, want := range map[string]bool{"aa": true, "bb": true, "cc": false, "a": false, "": false, "--help": false} {
+		if got := v.has(id); got != want {
+			t.Errorf("%q: got %v", id, got)
+		}
+	}
+}
+
+func TestInAContainerOnlyTheStacksFolderIsVisible(t *testing.T) {
+	st := stack.Stack{Dir: "/srv/stacks/blog"}
+	for _, tc := range []struct {
+		s    *Server
+		want string
+	}{
+		{&Server{stacks: "/srv/stacks"}, "/"},
+		{&Server{stacks: "/srv/stacks/", boxed: true}, "/srv/stacks"},
+		{&Server{boxed: true}, "/srv/stacks/blog"},
+	} {
+		tc.s.jobs = jobs.NewManager(func() {})
+		if v := tc.s.view(t.Context(), st, nil); v.Visible != tc.want || v.Root != st.Dir {
+			t.Errorf("boxed %v, stacks %q: got %q under %q", tc.s.boxed, tc.s.stacks, v.Visible, v.Root)
+		}
+	}
+}
+
+// A stand-in docker with one stack "app" (container aa) and another (container bb).
+const fakeDocker = `#!/bin/sh
+case "$*" in
+"compose version") echo "Docker Compose version v2.0.0" ;;
+*" config "*--hash*) echo "web x" ;;
+*" config") echo '{"name":"app","services":{"web":{"image":"x"}}}' ;;
+"ps "*) echo aa; echo bb ;;
+"inspect "*) cat <<'J'
+[{"Id":"aa","Name":"/a","State":{"Status":"running"},"Config":{"Labels":{"com.docker.compose.project":"app","com.docker.compose.service":"web"}}},
+ {"Id":"bb","Name":"/b","State":{"Status":"running"},"Config":{"Labels":{"com.docker.compose.project":"other","com.docker.compose.service":"web"}}}]
+J
+;;
+"exec aa "*" sh /etc") printf 'conf.d\0two words\0' ;;
+"exec aa "*" sh /bare") exit 127 ;;
+"exec aa "*" sh /gone") exit 3 ;;
+"exec aa "*" sh /stopped") echo "container aa is not running" >&2; exit 1 ;;
+"exec "*) echo "must not be reached" >&2; exit 1 ;;
+esac
+`
+
+func TestContainerFoldersEndpoint(t *testing.T) {
+	bin, dir := t.TempDir(), t.TempDir()
+	os.WriteFile(filepath.Join(bin, "docker"), []byte(fakeDocker), 0o755)
+	os.WriteFile(filepath.Join(dir, "compose.yaml"), []byte("name: app\nservices: {web: {image: x}}\n"), 0o644)
+	t.Setenv("PATH", bin+":/usr/bin:/bin")
+	reg, err := stack.Open(filepath.Join(t.TempDir(), "s.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := reg.Add(stack.Stack{Engine: "docker", Dir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := New(reg, compose.Detect(t.Context()), "", "", fstest.MapFS{}).Handler()
+	for _, tc := range []struct {
+		container, dir string
+		code           int
+		body           string
+	}{
+		{"bb", "/etc", 404, "not part of this stack"},
+		{"aa", "/etc", 200, `{"name":"two words","path":"/etc/two words"`},
+		{"aa", "/x/../etc/", 200, `"dir":"/etc"`},
+		{"aa", "etc", 400, "absolute"},
+		{"aa", "", 400, "absolute"},
+		{"aa", "/gone", 404, "not in the container"},
+		{"aa", "/bare", 409, "no shell"},
+		{"aa", "/stopped", 500, "not running"},
+		{"bb", "/etc", 404, "not part of this stack"}, // still, once aa is known
+		{"--help", "/etc", 404, "not part of this stack"},
+	} {
+		r := httptest.NewRequest("GET", "/api/stacks/"+st.ID+"/folders/"+tc.container+"?dir="+url.QueryEscape(tc.dir), nil)
+		r.Host = "localhost"
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != tc.code || !strings.Contains(w.Body.String(), tc.body) {
+			t.Errorf("%s %q: got %d %s", tc.container, tc.dir, w.Code, w.Body)
+		}
+	}
+}
+
+func TestLinksOutOfTheStacksFolderAreUnseen(t *testing.T) {
+	top, own := t.TempDir(), t.TempDir()
+	link := filepath.Join(t.TempDir(), "stacks")
+	os.Symlink(top, link)
+	os.MkdirAll(filepath.Join(top, "app", "..data"), 0o755)
+	os.Symlink(own, filepath.Join(top, "app", "out"))
+	os.Symlink(filepath.Join(top, "app"), filepath.Join(top, "in"))
+	s := &Server{boxed: true, stacks: link}
+	for dir, want := range map[string]bool{"": false, "app": false, "app/..data": false, "in": false, "app/out": true, "nope": true} {
+		if got := s.unseen(filepath.Join(link, dir)); got != want {
+			t.Errorf("%q: got %v", dir, got)
+		}
+	}
+	if !s.unseen(own) || (&Server{stacks: link}).unseen(own) {
+		t.Error("another folder is unseen only in a container")
 	}
 }

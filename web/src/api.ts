@@ -14,13 +14,13 @@ export interface Job {
 }
 export type Status = 'running' | 'partial' | 'stopped' | 'down' | 'invalid' | 'clash' | 'unknown'
 export interface Stack {
-  id: string; engine: string; dir: string; name: string; status: Status; running: number; total: number
+  id: string; engine: string; dir: string; root: string; visible: string; name: string; status: Status; running: number; total: number
   pending: boolean; error: string; services: Service[]; leftovers: Container[]; job: Job | null
 }
 export interface DiskFile { name: string; content: string; revision: string; problem?: string }
 export type Action = 'deploy' | 'pull' | 'redeploy' | 'restart' | 'stop' | 'down' | 'cleanup'
 export interface Suggestion { engine: string; project: string; dir: string; files: string[] | null }
-export interface Folder { dir: string; parent: string; compose: boolean; dirs: { name: string; path: string; compose: boolean }[] }
+export interface Folder { dir: string; parent: string; compose: boolean; unseen?: boolean; dirs: { name: string; path: string; compose: boolean }[] }
 
 export class ApiError extends Error {
   status: number
@@ -59,6 +59,7 @@ export const api = {
   run: (id: string, action: Action, services: string[] = []) => call<Job>('POST', `${at(id)}/job`, { action, services }),
   cancel: (id: string) => call<null>('DELETE', `${at(id)}/job`),
   suggestions: () => call<Suggestion[]>('GET', 'suggestions'),
+  containerFolders: (id: string, container: string, dir: string) => call<Folder>('GET', `${at(id)}/folders/${encodeURIComponent(container)}?dir=${encodeURIComponent(dir)}`),
   browse: (dir: string) => call<Folder>('GET', `browse?dir=${encodeURIComponent(dir)}`),
 }
 

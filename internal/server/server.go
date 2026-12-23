@@ -13,9 +13,11 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/Marcusk19/stackyard/internal/compose"
 	"github.com/Marcusk19/stackyard/internal/jobs"
@@ -29,9 +31,10 @@ type Server struct {
 	feed     *feed
 	password string
 	assets   fs.FS
-	stacks   string // where the folder picker starts
-	self     string // ID of the container we run in, or ""
-	boxed    bool   // running in a container
+	stacks   string   // where the folder picker starts
+	self     string   // ID of the container we run in, or ""
+	boxed    bool     // running in a container
+	owned    sync.Map // stack, engine and container IDs that belong together
 }
 
 func New(reg *stack.Registry, engines []compose.Engine, password, stacksDir string, assets fs.FS) *Server {
@@ -71,6 +74,7 @@ func (s *Server) Handler() http.Handler {
 	handle("DELETE /api/stacks/{id}/job", s.cancelJob)
 	handle("GET /api/stacks/{id}/job/stream", s.streamJob)
 	handle("GET /api/stacks/{id}/logs/{container}", s.streamLogs)
+	handle("GET /api/stacks/{id}/folders/{container}", s.containerFolders)
 	handle("GET /api/suggestions", s.listSuggestions)
 	handle("GET /api/browse", s.browse)
 	handle("GET /api/events", s.streamEvents)
@@ -462,7 +466,63 @@ func (s *Server) browse(w http.ResponseWriter, r *http.Request) error {
 		dirs = append(dirs, dirEntry{e.Name(), path, len(stack.Discover(path)) > 0})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"dir": dir, "parent": filepath.Dir(dir), "compose": len(stack.Discover(dir)) > 0, "dirs": dirs,
+		"dir": dir, "parent": filepath.Dir(dir), "compose": len(stack.Discover(dir)) > 0, "dirs": dirs, "unseen": s.unseen(dir),
 	})
 	return nil
+}
+
+// containerFolders lists the folders inside a folder of one of the stack's
+// running containers, for choosing where a volume goes.
+func (s *Server) containerFolders(w http.ResponseWriter, r *http.Request) error {
+	st, e, _, err := s.target(r)
+	if err != nil {
+		return err
+	}
+	dir := r.URL.Query().Get("dir")
+	if !path.IsAbs(dir) {
+		return bad("the directory must be an absolute path")
+	}
+	// Working out whose container it is takes a second, and never changes.
+	id := r.PathValue("container")
+	owned := [3]string{st.ID, st.Engine, id}
+	if _, known := s.owned.Load(owned); !known {
+		if !s.views(r.Context(), []stack.Stack{st})[0].has(id) {
+			return httpError{http.StatusNotFound, "that container is not part of this stack"}
+		}
+		s.owned.Store(owned, true)
+	}
+	dir = path.Clean(dir)
+	names, err := e.Folders(r.Context(), id, dir)
+	switch {
+	case errors.Is(err, compose.ErrNoFolder):
+		return httpError{http.StatusNotFound, err.Error()}
+	case errors.Is(err, compose.ErrNoShell):
+		return httpError{http.StatusConflict, err.Error()}
+	case err != nil:
+		return err
+	}
+	dirs := []dirEntry{}
+	for _, n := range names {
+		dirs = append(dirs, dirEntry{Name: n, Path: path.Join(dir, n)})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"dir": dir, "parent": path.Dir(dir), "compose": false, "dirs": dirs})
+	return nil
+}
+
+// unseen reports whether a folder is part of our own container instead of the
+// host, which a link inside the stacks folder can lead to.
+func (s *Server) unseen(dir string) bool {
+	if !s.boxed || s.stacks == "" {
+		return false
+	}
+	top, err := filepath.EvalSymlinks(s.stacks)
+	if err != nil {
+		return true
+	}
+	real, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return true
+	}
+	rel, err := filepath.Rel(top, real)
+	return err != nil || rel == ".." || strings.HasPrefix(rel, "../")
 }

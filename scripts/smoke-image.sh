@@ -44,6 +44,13 @@ for _ in $(seq 120); do state=$(api "$U/stacks/$app" | jq -r .stack.job.state); 
 is "redeploy job" "$state" succeeded
 is "relative mount is the host folder" "$(docker exec "$ID-app-web-1" cat /www/index.html)" from-host
 
+web=$(docker inspect -f '{{.Id}}' "$ID-app-web-1")
+is "lists folders in the app's container" "$(api "$U/stacks/$app/folders/$web?dir=/" | jq '[.dirs[].name] | index("www") != null')" true
+ln -s /data "$APP/out"
+is "stack folder is the host's" "$(api "$U/browse?dir=$APP" | jq .unseen)" false
+is "own folders are not the host's" "$(api "$U/browse?dir=/data" | jq .unseen) $(api "$U/browse?dir=$APP/out" | jq .unseen)" "true true"
+is "form stays in the stacks folder" "$(api "$U/stacks/$app" | jq -r .stack.visible)" "$ROOT"
+
 before=$(owner)
 api "$U/stacks/$app" | jq '.files[0] | {name, revision, content: (.content + "# saved\n")}' | api -X PUT -d @- "$U/stacks/$app/file" >/dev/null
 is "save reached the host" "$(tail -1 "$APP/compose.yaml")" "# saved"

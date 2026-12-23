@@ -162,3 +162,29 @@ func TestOnlyWholeStackRedeployRemovesOrphans(t *testing.T) {
 		}
 	}
 }
+
+// Runs the listing in a local shell, through a stand-in for the engine's CLI.
+func TestFolders(t *testing.T) {
+	bin, dir := t.TempDir(), t.TempDir()
+	cli := filepath.Join(bin, "engine")
+	os.WriteFile(cli, []byte("#!/bin/sh\n[ \"$2\" = bare ] && { echo 'sh: not found' >&2; exit 127; }\nshift 2\nexec \"$@\"\n"), 0o755)
+	odd := "$(touch hacked) 'x'\nb"
+	for _, n := range []string{"plain", odd, ".hidden"} {
+		os.Mkdir(filepath.Join(dir, n), 0o755)
+	}
+	os.WriteFile(filepath.Join(dir, "file"), nil, 0o644)
+	os.Mkdir(filepath.Join(dir, "plain", "$(touch inner)"), 0o755)
+	e := Engine{cli: cli}
+	if got, err := e.Folders(t.Context(), "id", dir); err != nil || !slices.Equal(got, []string{odd, "plain"}) {
+		t.Errorf("got %q, %v", got, err)
+	}
+	if got, err := e.Folders(t.Context(), "id", filepath.Join(dir, "plain", "$(touch inner)")); err != nil || len(got) != 0 {
+		t.Errorf("empty folder: got %q, %v", got, err)
+	}
+	if _, err := e.Folders(t.Context(), "id", dir+"/nope"); err != ErrNoFolder {
+		t.Errorf("missing folder: %v", err)
+	}
+	if _, err := e.Folders(t.Context(), "bare", dir); err != ErrNoShell {
+		t.Errorf("no shell: %v", err)
+	}
+}

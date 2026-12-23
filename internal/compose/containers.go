@@ -4,8 +4,10 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"os/exec"
 	"slices"
 	"strings"
 	"time"
@@ -210,6 +212,40 @@ func fullRef(ref string) string {
 // Logs streams a container's recent and new log lines to w until ctx ends.
 func (e Engine) Logs(ctx context.Context, containerID string, w io.Writer) error {
 	return Run(ctx, "", w, []string{e.cli, "logs", "-f", "--tail", "300", containerID})
+}
+
+var (
+	ErrNoFolder = errors.New("this folder is not in the container, or cannot be opened")
+	ErrNoShell  = errors.New("this container has no shell, so its folders cannot be listed")
+)
+
+// The folder arrives as an argument, so nothing in it is read as shell code.
+const listFolders = `cd "$1" 2>/dev/null || exit 3
+for d in */; do [ -d "$d" ] && printf '%s\0' "${d%/}"; done
+exit 0`
+
+// Folders lists the visible folders inside a folder of a running container.
+func (e Engine) Folders(ctx context.Context, containerID, dir string) ([]string, error) {
+	out, err := output(ctx, "", nil, e.cli, "exec", containerID, "sh", "-c", listFolders, "sh", dir)
+	var exit *exec.ExitError
+	if errors.As(err, &exit) {
+		switch exit.ExitCode() {
+		case 3:
+			return nil, ErrNoFolder
+		case 126, 127:
+			return nil, ErrNoShell
+		}
+	}
+	if err != nil {
+		return nil, err
+	}
+	names := []string{}
+	for name := range strings.SplitSeq(string(out), "\x00") {
+		if name != "" {
+			names = append(names, name)
+		}
+	}
+	return names, nil
 }
 
 // Events calls onEvent for each container event until ctx ends or the engine goes away.

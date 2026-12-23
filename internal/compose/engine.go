@@ -5,7 +5,6 @@ package compose
 import (
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -122,7 +121,16 @@ func output(ctx context.Context, dir string, stdin []byte, args ...string) ([]by
 		return stdout.Bytes(), fmt.Errorf("%s: %w", args[0], ctx.Err())
 	}
 	if msg := strings.TrimSpace(stderr.String()); msg != "" {
-		return stdout.Bytes(), errors.New(msg)
+		return stdout.Bytes(), cliError{msg, err}
 	}
 	return stdout.Bytes(), fmt.Errorf("%s: %w", strings.Join(args[:min(2, len(args))], " "), err)
 }
+
+// cliError reads as what the tool said, and still unwraps to its exit code.
+type cliError struct {
+	msg string
+	err error
+}
+
+func (e cliError) Error() string { return e.msg }
+func (e cliError) Unwrap() error { return e.err }

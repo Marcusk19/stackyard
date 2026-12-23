@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { parse } from 'yaml'
-import { addRow, EditError, read, removeRow, setRow, setScalar } from './yamledit.ts'
+import { addRow, declareStorage, EditError, read, removeRow, setRow, setScalar } from './yamledit.ts'
 
 const FILE = `# My stack
 name: shop
@@ -177,4 +177,21 @@ test('removing an override does not silently bring back the shared value', () =>
   assert.throws(() => setScalar(text, 'a', 'command', ''), /shared/)
   assert.throws(() => removeRow(text, 'a', 'environment', 0), /shared/)
   assert.match(setScalar(text, 'a', 'command', 'other'), /command: other/)
+})
+
+test('declares storage at the top level', () => {
+  assert.deepEqual(diff(FILE, declareStorage(FILE, 'data')), [[], ['  data:']])
+  assert.equal(declareStorage(FILE, 'logs'), FILE)
+  const names = (t: string) => { const r = read(t); return r.services && r.storage }
+  const bare = 'services:\n  web:\n    image: a\n# the end\n'
+  const next = declareStorage(bare, 'data')
+  assert.equal(next, 'services:\n  web:\n    image: a\n\nvolumes:\n  data:\n# the end\n')
+  assert.deepEqual(names(next), ['data'])
+  assert.equal(declareStorage('services: {}\nvolumes:  # none yet\n', 'd'), 'services: {}\nvolumes:  # none yet\n  d:\n')
+  assert.equal(declareStorage('volumes: { a: {} }\n', 'd'), 'volumes: { a: {}, d: {} }\n')
+  assert.equal(declareStorage('services: {}\nvolumes: {}', 'd'), 'services: {}\nvolumes: {d: {}}')
+  assert.equal(declareStorage('services: {}', 'd'), 'services: {}\n\nvolumes:\n  d:')
+  // Names YAML would read as something else still come out as names.
+  for (const name of ['no', '12', '1.0', 'null', 'constructor']) assert.deepEqual(names(declareStorage(bare, name)), [name])
+  assert.throws(() => declareStorage('x: &v {a: }\nvolumes: *v\n', 'd'), EditError)
 })

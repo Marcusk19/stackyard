@@ -7,6 +7,9 @@ The Configure tab shows each service as a form next to the YAML, and every form 
 - `form-single` changes Image, Command and Restart. Clearing Image or Command removes the key.
 - `form-change` changes a port, volume, variable or label, including its name.
 - `form-add` adds a row. Enter adds it and opens another empty row. Tab out of the row adds it and closes. Escape or ✕ closes without adding. `NAME=value` typed in the name box is split at the first `=`.
+- `form-volume` shows a volume as one box in two halves, `This server (host)` and `Container`, with a `Read-only` tick box. Other options such as `z` are listed and kept. An anonymous volume (`/data`) or other odd value stays one box.
+- `form-volume-add` opens a new box with a folder panel under it, only after `Add volume`. Opening a folder and choosing it are separate. Both sides take typed text, which also filters the list. `Managed storage` picks or names a named volume, and adds it under the top-level `volumes:`. `New folder` only writes the path: the engine makes the folder on deploy.
+- `form-volume-limits` says why the container side has no list (not running, no shell, folder missing) and still takes a typed path.
 - `form-remove` removes a row with its ✕ button.
 - `form-services` switches between services with one button per service.
 - `form-locked` shows values it cannot change safely as plain text: block scalars, list commands, long-form ports, aliases and merge keys.
@@ -97,15 +100,65 @@ $S/ui.sh $RUN press Escape
 $S/ui.sh $RUN wait "locator('.cm-line', { hasText: /- .9444:444./ })"
 ```
 
-- **Add a volume by leaving the row.** The first Tab moves to ✕, the second leaves the row. The volume is added and the row closes.
+- **Add a volume by clicking.** There is no panel before the click. Container folders need a running container, so this uses a deployed stack. `Open` goes into a folder, `Use` chooses it and moves to the other side. Nothing is written before the last click.
+
+```sh
+VDIR=$($S/stack.sh $RUN vol); mkdir -p "$VDIR/config/nginx"
+VID=$($S/seed.sh $RUN vol)
+$S/ui.sh $RUN open "#/stack/$VID/configure"
+$S/ui.sh $RUN gone "locator('.panel')"
+$S/ui.sh $RUN click "getByRole('button', { name: 'Deploy', exact: true })"
+$S/ui.sh $RUN wait "locator('.console header strong', { hasText: /^Deployed/ })" 60
+$S/ui.sh $RUN click "getByRole('button', { name: 'Add volume' })"
+$S/ui.sh $RUN click "getByRole('option', { name: 'Open config' })"
+$S/ui.sh $RUN click "getByRole('option', { name: 'Use ./config' })"
+$S/ui.sh $RUN click "getByRole('option', { name: 'Open etc' })"
+$S/ui.sh $RUN click "getByRole('option', { name: 'Use /etc' })"
+$S/ui.sh $RUN wait "getByText('The container sees ./config at /etc.')"
+$S/ui.sh $RUN shot form-volume
+$S/ui.sh $RUN fill "getByLabel('New volume, folder in the container')" /conf
+$S/ui.sh $RUN click "getByRole('checkbox', { name: /^Read-only: the container/ })"
+$S/ui.sh $RUN click "locator('.panel').getByRole('button', { name: 'Add volume' })"
+$S/ui.sh $RUN gone "locator('.panel')"
+$S/ui.sh $RUN wait "locator('.cm-line', { hasText: '- ./config:/conf:ro' })"
+```
+
+- **Add managed storage.** Two places change: the service, and a new top-level `volumes:`.
 
 ```sh
 $S/ui.sh $RUN click "getByRole('button', { name: 'Add volume' })"
-$S/ui.sh $RUN fill "getByLabel('New value')" ./html:/www:ro
-$S/ui.sh $RUN press Tab
-$S/ui.sh $RUN press Tab
-$S/ui.sh $RUN gone "getByLabel('New value')"
-$S/ui.sh $RUN wait "locator('.cm-line', { hasText: '- ./html:/www:ro' })"
+$S/ui.sh $RUN click "getByRole('option', { name: 'Managed storage' })"
+$S/ui.sh $RUN click "getByRole('option', { name: 'New storage' })"
+$S/ui.sh $RUN fill "getByLabel('New storage name')" cache
+$S/ui.sh $RUN press Enter
+$S/ui.sh $RUN fill "getByLabel('New volume, folder in the container')" /cache
+$S/ui.sh $RUN press Enter
+$S/ui.sh $RUN wait "locator('.cm-line', { hasText: '- cache:/cache' })"
+$S/ui.sh $RUN wait "locator('.cm-line', { hasText: /^  cache:$/ })"
+```
+
+- **Change a volume, then deploy.** Typing in a half opens no panel. The engine shows `/conf` with `RW` false, and a volume called `$RUN-vol_cache` at `/store`.
+
+```sh
+$S/ui.sh $RUN fill "getByLabel('Volume 2, in the container')" /store
+$S/ui.sh $RUN gone "locator('.panel')"
+$S/ui.sh $RUN click "getByRole('button', { name: 'Save and deploy' })"
+$S/ui.sh $RUN wait "getByText('All changes are saved.')" 30
+$S/ui.sh $RUN wait "locator('.console header strong', { hasText: /^Deployed/ })" 60
+$S/engine.sh $RUN inspect vol web '.Mounts | map([.Type, .Source, .Destination, .RW])'
+```
+
+- **Type a volume for a service that is not running.** Back on the first stack, which is not deployed, the panel says `web is not running, so its folders cannot be listed. You can still type a path.`
+
+```sh
+$S/ui.sh $RUN click "getByRole('link', { name: '$RUN-form' })"
+$S/ui.sh $RUN click "getByRole('link', { name: 'Configure', exact: true })"
+$S/ui.sh $RUN click "getByRole('button', { name: 'Add volume' })"
+$S/ui.sh $RUN wait "getByText('web is not running, so its folders cannot be listed.')"
+$S/ui.sh $RUN fill "getByLabel('New volume, folder on this server (host)')" ./html
+$S/ui.sh $RUN fill "getByLabel('New volume, folder in the container')" /www
+$S/ui.sh $RUN press Enter
+$S/ui.sh $RUN wait "locator('.cm-line', { hasText: '- ./html:/www' })"
 ```
 
 - **Add a label, then the same one again.** The second is refused with `team is already set.` ✕ closes the row.
@@ -263,9 +316,9 @@ $S/ui.sh $RUN fill "getByLabel('OWN value')" no
 $S/ui.sh $RUN click "getByRole('button', { name: 'listy', exact: true })"
 $S/ui.sh $RUN fill "getByLabel('SECOND value')" "3 words"
 $S/ui.sh $RUN click "getByRole('button', { name: 'Add volume' })"
-$S/ui.sh $RUN fill "getByLabel('New value')" ./b:/b
+$S/ui.sh $RUN fill "getByLabel('New volume, folder on this server (host)')" ./b
+$S/ui.sh $RUN fill "getByLabel('New volume, folder in the container')" /b
 $S/ui.sh $RUN press Enter
-$S/ui.sh $RUN press Escape
 $S/ui.sh $RUN click "getByRole('button', { name: 'Save', exact: true })"
 $S/ui.sh $RUN wait "getByText('All changes are saved.')" 30
 diff "$E/locked-before.yaml" "$LOCKED/compose.yaml" | tee "$E/locked.diff"
@@ -295,6 +348,8 @@ The diff shows only what you edited. `# pinned` is on the new image line. The to
 - A service that is only an alias (`twin: *base`) shows empty boxes and `Not set`, without `(shared)`.
 - A restored value can come back in double quotes. `- 8081:81` becomes `- "8081:81"`, so the file counts as changed.
 - Undo in the editor after a restore steps back through the half-deleted text.
+- A new volume that was not added with its own `Add volume` button is dropped when you switch service, file or tab.
+- In a container, Stackyard lists only `STACKS_DIR` on the host side, since the rest is its own filesystem.
 - `getByLabel('Restart', { exact: true })` finds nothing. Use the `combobox` role.
 - Use `exact: true` for `Image` and `Command`, and for service buttons.
 - `click` rejects a locator with `has: page.getBy…`, although `wait` accepts it. Use `hasText`.

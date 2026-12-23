@@ -160,7 +160,7 @@ export function StackPage({ id, tab, engines, version, startedJob, onChanged, dr
 
       {tab === 'services'
         ? <Services stack={stack} busy={busy} onRun={run} onConfigure={configure} logsOf={view?.kind === 'logs' ? view.container.id : ''} onLogs={container => setView({ kind: 'logs', container })} />
-        : <Configure id={id} drafts={drafts} selected={selected} onSelect={setSelected} saving={saving} problem={problem} busy={busy}
+        : <Configure stack={stack} id={id} drafts={drafts} selected={selected} onSelect={setSelected} saving={saving} problem={problem} busy={busy}
             getText={name => latest.current[name].text} onText={setText} onSave={save} onDiscard={discard} onOverwrite={overwrite}
             onSaveAndDeploy={async () => { if (await save()) await run('deploy') }} />}
 
@@ -248,8 +248,12 @@ function ContainerRow({ c, open, onLogs }: { c: Container; open: boolean; onLogs
   )
 }
 
-function Configure({ id, drafts, selected, onSelect, saving, problem, busy, getText, onText, onSave, onSaveAndDeploy, onDiscard, onOverwrite }: {
-  id: string; drafts: Drafts; selected: string; onSelect: (s: string) => void; saving: boolean; problem: Problem | null; busy: boolean
+/** A running container of a service, or "". */
+const running = (stack: Stack, service: string) =>
+  stack.services.find(s => s.name === service)?.containers.find(c => c.state === 'running')?.id ?? ''
+
+function Configure({ stack, id, drafts, selected, onSelect, saving, problem, busy, getText, onText, onSave, onSaveAndDeploy, onDiscard, onOverwrite }: {
+  stack: Stack; id: string; drafts: Drafts; selected: string; onSelect: (s: string) => void; saving: boolean; problem: Problem | null; busy: boolean
   getText: (name: string) => string; onText: (name: string, text: string) => void; onSave: (force?: boolean) => Promise<boolean>
   onSaveAndDeploy: () => void; onDiscard: (names: string[]) => void; onOverwrite: (name: string) => void
 }) {
@@ -292,7 +296,8 @@ function Configure({ id, drafts, selected, onSelect, saving, problem, busy, getT
               <div class="service-tabs" role="group" aria-label="Services">
                 {reading.services.map(s => <button key={s.name} class={s === service ? 'on' : ''} aria-pressed={s === service} onClick={() => onSelect(s.name)}>{s.name}</button>)}
               </div>
-              <ServiceFormView key={`${draft.name}/${service.name}`} form={service} onEdit={edit => onText(draft.name, edit(getText(draft.name)))} />
+              <ServiceFormView key={`${draft.name}/${service.name}`} form={service} storage={reading.storage}
+                where={{ stack: stack.id, root: stack.root, visible: stack.visible, service: service.name, running: running(stack, service.name) }} onEdit={edit => onText(draft.name, edit(getText(draft.name)))} />
             </>}
             {reading?.services?.length === 0 && <p class="muted">This file has no services yet. Add one in the YAML.</p>}
             {syntax && <p class="muted">The form comes back once the YAML is valid.</p>}

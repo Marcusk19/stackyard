@@ -1,51 +1,21 @@
+import type { ComponentChildren } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { addRow, EditError, removeRow, setRow, setScalar, type ListField, type Row, type ScalarField, type ServiceForm } from './yamledit.ts'
+import { Icon, NewVolume, type Place } from './newvolume.tsx'
+import { Field } from './ui.tsx'
+import { joinVolume, place, readOnly, splitVolume, target, withReadOnly, type Mount } from './volumes.ts'
+import { addRow, declareStorage, EditError, removeRow, setRow, setScalar, type ListField, type Row, type ScalarField, type ServiceForm } from './yamledit.ts'
 
 type Apply = (edit: (text: string) => string) => string
 
-/** A text box that keeps what is being typed until it can be applied. */
-function Field({ value, label, onValue, allowEmpty, placeholder, clearOnBlur }: {
-  value: string; label: string; onValue: (v: string) => string; allowEmpty?: boolean; placeholder?: string; clearOnBlur?: boolean
-}) {
-  const [text, setText] = useState(value)
-  const [error, setError] = useState('')
-  const focused = useRef(false)
-  const before = useRef(value) // while deleting, half-deleted text has already been applied
-  useEffect(() => { if (!focused.current) { setText(value); setError('') } }, [value])
-  return (
-    <span class="field">
-      <input
-        value={text} aria-label={label} placeholder={placeholder} aria-invalid={!!error} spellcheck={false} autocapitalize="off" autocomplete="off"
-        onFocus={() => { focused.current = true; before.current = value }}
-        onInput={e => {
-          const next = e.currentTarget.value
-          setText(next)
-          if (next !== '' || allowEmpty) setError(onValue(next))
-        }}
-        onBlur={() => {
-          focused.current = false
-          if (text === '' && clearOnBlur && value !== '') {
-            const refused = onValue('')
-            setError(refused)
-            if (refused) { setText(before.current); onValue(before.current) }
-          }
-          else if (text === '' && !allowEmpty) { setText(before.current); setError(value === before.current ? '' : onValue(before.current)) }
-          else if (!error) setText(value)
-        }}
-      />
-      {error && <small class="error">{error}</small>}
-    </span>
-  )
-}
+type PlainList = Exclude<ListField, 'volumes'>
 
-const listInfo: Record<ListField, { title: string; add: string; example: string }> = {
+const listInfo: Record<PlainList, { title: string; add: string; example: string }> = {
   ports: { title: 'Ports', add: 'Add port', example: '8080:80' },
-  volumes: { title: 'Volumes', add: 'Add volume', example: './data:/data' },
   environment: { title: 'Environment', add: 'Add variable', example: 'value' },
   labels: { title: 'Labels', add: 'Add label', example: 'value' },
 }
 
-export function ServiceFormView({ form, onEdit }: { form: ServiceForm; onEdit: (edit: (text: string) => string) => void }) {
+export function ServiceFormView({ form, storage, where, onEdit }: { form: ServiceForm; storage: string[]; where: Place; onEdit: (edit: (text: string) => string) => void }) {
   const apply: Apply = edit => {
     try { onEdit(edit); return '' } catch (e) {
       if (e instanceof EditError) return e.message
@@ -80,12 +50,15 @@ export function ServiceFormView({ form, onEdit }: { form: ServiceForm; onEdit: (
         </select>
       </label>
       {restartError && <small class="error">{restartError}</small>}
-      {(['ports', 'volumes', 'environment', 'labels'] as const).map(f => <Rows key={f} form={form} field={f} apply={apply} />)}
+      <Rows form={form} field="ports" apply={apply} />
+      <Volumes form={form} storage={storage} where={where} apply={apply} />
+      <Rows form={form} field="environment" apply={apply} />
+      <Rows form={form} field="labels" apply={apply} />
     </div>
   )
 }
 
-function Rows({ form, field, apply }: { form: ServiceForm; field: ListField; apply: Apply }) {
+function Rows({ form, field, apply }: { form: ServiceForm; field: PlainList; apply: Apply }) {
   const { rows, locked } = form.lists[field]
   const { title, add } = listInfo[field]
   const keyed = field === 'environment' || field === 'labels'
@@ -116,8 +89,81 @@ function Rows({ form, field, apply }: { form: ServiceForm; field: ListField; app
   )
 }
 
+function Volumes({ form, storage, where, apply }: { form: ServiceForm; storage: string[]; where: Place; apply: Apply }) {
+  const { rows, locked } = form.lists.volumes
+  const [adding, setAdding] = useState(false)
+  const [error, setError] = useState('')
+  const more = useRef<HTMLButtonElement>(null)
+  const wasAdding = useRef(false)
+  useEffect(() => {
+    if (wasAdding.current && !adding) more.current?.focus()
+    wasAdding.current = adding
+  }, [adding])
+  // Typed text can become splittable halfway through. Splitting then would take the cursor away.
+  const [typing, setTyping] = useState(-1)
+  const taken = rows.map(r => target(r.value))
+  return (
+    <fieldset>
+      <legend>Volumes</legend>
+      {rows.map((row, i) => {
+        const mount = row.locked || typing === i ? null : splitVolume(row.value)
+        const set = (value: string) => apply(t => setRow(t, form.name, 'volumes', i, { key: '', value }))
+        const remove = !locked && <button class={mount ? 'x' : 'quiet'} aria-label={`Remove ${row.value}`} title="Remove"
+          onPointerDown={e => e.preventDefault()} /* the text box keeps the cursor, so the row does not split under the click */
+          onClick={() => { setTyping(-1); setError(apply(t => removeRow(t, form.name, 'volumes', i))) }}>✕</button>
+        if (mount) return <VolumeRow key={i} name={`Volume ${i + 1}`} mount={mount} taken={taken.filter((_, j) => j !== i)} onMount={m => set(joinVolume(m))}>{remove}</VolumeRow>
+        return (
+          <div class="list-row" key={i} onFocusIn={() => { if (!row.locked) setTyping(i) }} onFocusOut={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setTyping(-1) }}>
+            {row.locked ? <span class="locked" title="Edit this in the YAML">{row.value}</span> : <Field value={row.value} label={`Volume ${i + 1}`} onValue={set} />}
+            {remove}
+          </div>
+        )
+      })}
+      {adding && <NewVolume where={where} storage={storage} taken={taken} onClose={() => setAdding(false)}
+        onAdd={v => {
+          const value = joinVolume({ host: v.host, container: v.container, options: v.readOnly ? ['ro'] : [] })
+          const problem = apply(t => addRow(v.newStorage ? declareStorage(t, v.host) : t, form.name, 'volumes', { key: '', value }))
+          if (!problem) setAdding(false)
+          return problem
+        }} />}
+      {error && <small class="error">{error}</small>}
+      {!adding && !locked && <button class="quiet add" ref={more} onClick={() => { setError(''); setAdding(true) }}>+ Add volume</button>}
+    </fieldset>
+  )
+}
+
+function VolumeRow({ name, mount, taken, onMount, children }: { name: string; mount: Mount; taken: string[]; onMount: (m: Mount) => string; children: ComponentChildren }) {
+  const [error, setError] = useState('')
+  // A side that would move the colon between the two is not a side any more.
+  const change = (part: Partial<Mount>) => {
+    const next = { ...mount, ...part }
+    if (part.container !== undefined && taken.includes(place(part.container))) return 'Another volume already uses that container folder.'
+    const back = splitVolume(joinVolume(next))
+    if (back?.host === next.host && back.container === next.container) return onMount(next)
+    return part.container !== undefined && !/^[/$]/.test(part.container) ? 'Start the container folder with /.' : 'A path cannot contain a colon.'
+  }
+  const others = mount.options.filter(o => o !== 'ro' && o !== 'rw')
+  return (
+    <div class="vol" role="group" aria-label={name}>
+      <div class="box">
+        <label class="half host"><span class="tag">This server (host)</span>
+          <Field value={mount.host} label={`${name}, on this server (host)`} restore onValue={host => change({ host: host.trim() })} /></label>
+        <label class="half container"><span class="tag"><Icon name="to" />Container</span>
+          <Field value={mount.container} label={`${name}, in the container`} restore onValue={container => change({ container: container.trim() })} /></label>
+        {children}
+      </div>
+      <div class="options">
+        <label class="check"><input type="checkbox" aria-label={`${name}, read-only`} checked={readOnly(mount)}
+          onChange={e => setError(change({ options: withReadOnly(mount.options, e.currentTarget.checked) }))} />Read-only</label>
+        {others.length > 0 && <span>Other options: <code>{others.join(',')}</code></span>}
+      </div>
+      {error && <small class="error">{error}</small>}
+    </div>
+  )
+}
+
 /** Added to the file on Enter or when focus leaves the row. */
-function NewRow({ field, keyed, onAdd, onClose }: { field: ListField; keyed: boolean; onAdd: (r: { key: string; value: string }) => boolean; onClose: () => void }) {
+function NewRow({ field, keyed, onAdd, onClose }: { field: PlainList; keyed: boolean; onAdd: (r: { key: string; value: string }) => boolean; onClose: () => void }) {
   const [key, setKey] = useState('')
   const [value, setValue] = useState('')
   const row = useRef<HTMLDivElement>(null)
