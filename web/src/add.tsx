@@ -64,9 +64,9 @@ export function AddStack({ engines, onClose, onAdded }: { engines: Engine[]; onC
               {engines.map(e => <option key={e.id} value={e.id}>{e.label}</option>)}
             </select></label>
           )}
-          <span class="grow muted">{folder && !folder.compose && 'This folder has no compose file.'}</span>
+          <span class="grow muted">{folder && path === folder.dir && !folder.compose && 'This folder has no compose file.'}</span>
           <button onClick={onClose}>Cancel</button>
-          <button class="primary" disabled={busy || !folder?.compose} onClick={() => add({ engine, dir: folder!.dir })}>Add this folder</button>
+          <button class="primary" disabled={busy || !path || (path === folder?.dir && !folder.compose)} onClick={() => add({ engine, dir: path })}>Add this folder</button>
         </div>
       </section>
     </Dialog>

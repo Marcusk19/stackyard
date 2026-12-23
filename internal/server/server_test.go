@@ -20,7 +20,7 @@ func newServer(t *testing.T, password string) http.Handler {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return New(reg, nil, password, fstest.MapFS{"index.html": {Data: []byte("hi")}}).Handler()
+	return New(reg, nil, password, "", fstest.MapFS{"index.html": {Data: []byte("hi")}}).Handler()
 }
 
 func TestGuard(t *testing.T) {
@@ -91,7 +91,7 @@ func TestOtherOwner(t *testing.T) {
 	}
 	for dir, want := range map[string]string{mine: "", other: other, link: "", "/gone/away": "", "": ""} {
 		list := []compose.Container{{Project: "app", Dir: dir}, {Project: "else", Dir: other}}
-		if got := otherOwner(mine, compose.Model{Name: "app"}, list); got != want {
+		if got := otherOwner(mine, compose.Model{Name: "app"}, list, false); got != want {
 			t.Errorf("%q: got %q, want %q", dir, got, want)
 		}
 	}
@@ -103,5 +103,43 @@ func TestRootFollowsTheFirstComposeFile(t *testing.T) {
 	}
 	if got := root(stack.Stack{Dir: "/s", Files: []string{"/x/a.yml"}}, []string{"/x/a.yml"}); got != "/s" {
 		t.Errorf("pinned: got %s", got)
+	}
+}
+
+func TestUnseenFolderCountsAsAnotherOwnerInAContainer(t *testing.T) {
+	list := []compose.Container{{Project: "app", Dir: "/not/mounted"}}
+	if got := otherOwner(t.TempDir(), compose.Model{Name: "app"}, list, true); got != "/not/mounted" {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestHealthNeedsNoPassword(t *testing.T) {
+	r := httptest.NewRequest("GET", "/healthz", nil)
+	r.Host = "box.lan"
+	w := httptest.NewRecorder()
+	newServer(t, "pw").ServeHTTP(w, r)
+	if w.Code != 200 {
+		t.Errorf("got %d", w.Code)
+	}
+}
+
+func TestWillNotStopItself(t *testing.T) {
+	id := strings.Repeat("ab", 32)
+	f := filepath.Join(t.TempDir(), "mountinfo")
+	os.WriteFile(f, []byte("612 600 254:1 /var/lib/docker/containers/"+id+"/hostname /etc/hostname rw - ext4 /dev/vda1 rw\n"), 0o600)
+	s := &Server{self: ownContainer(f)}
+	list := []compose.Container{{ID: id, Project: "home", Service: "stackyard"}, {ID: "x", Project: "home", Service: "web"}}
+	for _, tc := range []struct {
+		project  string
+		action   compose.Action
+		services []string
+		want     bool
+	}{
+		{"home", compose.Redeploy, nil, true}, {"home", compose.Down, nil, true}, {"home", compose.Restart, []string{"stackyard"}, true},
+		{"home", compose.Pull, nil, false}, {"home", compose.Redeploy, []string{"web"}, false}, {"other", compose.Down, nil, false},
+	} {
+		if got := s.hostsUs(compose.Model{Name: tc.project}, tc.action, tc.services, list); got != tc.want {
+			t.Errorf("%+v: got %v", tc, got)
+		}
 	}
 }

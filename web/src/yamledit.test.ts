@@ -131,6 +131,7 @@ test('refuses edits that would leak into other services', () => {
 })
 
 test('merge keys stay intact when a service overrides them', () => {
+  assert.equal(service('x-base: &base\n  restart: always\nservices:\n  a:\n    <<: *base\n', 'a').scalars.restart.shared, 'always')
   const text = 'x-base: &base\n  restart: always\nservices:\n  a:\n    <<: *base\n    image: x\n'
   const next = setScalar(text, 'a', 'restart', 'unless-stopped')
   assert.deepEqual(diff(text, next), [[], ['    restart: unless-stopped']])

@@ -24,6 +24,9 @@ function App() {
   // Unsaved edits live here, so they survive moving between stacks.
   const drafts = useRef<Record<string, Drafts>>({})
 
+  // Shown by the stack page even when it finished before the page loaded.
+  const startedJob = useRef(0)
+
   const refresh = useCallback(() => setVersion(v => v + 1), [])
 
   useReload(async () => {
@@ -51,7 +54,7 @@ function App() {
   }, [])
 
   const run = async (id: string, action: Action) => {
-    try { await api.run(id, action); location.hash = `#/stack/${id}/services` } catch (e) { setError((e as Error).message) }
+    try { startedJob.current = (await api.run(id, action)).id; refresh(); location.hash = `#/stack/${id}/services` } catch (e) { setError((e as Error).message) }
   }
 
   const stacks = data?.stacks ?? []
@@ -78,7 +81,7 @@ function App() {
         {offline && <Notice>{offline}</Notice>}
         {error && <Notice onClose={() => setError('')}>{error}</Notice>}
         {route
-          ? <StackPage key={route.id} id={route.id} tab={route.tab} engines={data?.engines ?? []} version={version} onChanged={refresh}
+          ? <StackPage key={route.id} id={route.id} tab={route.tab} engines={data?.engines ?? []} version={version} startedJob={startedJob} onChanged={refresh}
               drafts={drafts.current[route.id] ?? {}} setDrafts={d => { drafts.current[route.id] = d }} />
           : data && <Overview stacks={stacks} engines={data.engines} onAdd={() => setAdding(true)} onRun={run} />}
       </main>

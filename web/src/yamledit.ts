@@ -8,8 +8,8 @@ import {
 export type ScalarField = 'image' | 'command' | 'restart'
 export type ListField = 'ports' | 'volumes' | 'environment' | 'labels'
 
-/** A value the form shows but cannot edit has `locked` set. */
-export interface Value { value: string; present: boolean; locked: boolean }
+/** `locked` values can be shown but not edited. `shared` is what a merge key supplies when the service sets nothing. */
+export interface Value { value: string; present: boolean; locked: boolean; shared: string }
 /** `inherit` marks a variable with no value, which compose takes from the host. */
 export interface Row { key: string; value: string; locked: boolean; inherit: boolean }
 export interface ServiceForm {
@@ -43,9 +43,9 @@ export function read(text: string): Reading {
     services.push({
       name,
       scalars: {
-        image: readScalar(node, 'image'),
-        command: readScalar(node, 'command'),
-        restart: readScalar(node, 'restart'),
+        image: readScalar(node, 'image', doc),
+        command: readScalar(node, 'command', doc),
+        restart: readScalar(node, 'restart', doc),
       },
       lists: {
         ports: readList(node, 'ports', doc),
@@ -94,13 +94,16 @@ function editable(node: unknown): node is Scalar {
   return isScalar(node) && !isBlockScalar(node)
 }
 
-function readScalar(map: YAMLMap | null, field: ScalarField): Value {
+function readScalar(map: YAMLMap | null, field: ScalarField, doc: Document): Value {
   const pair = findPair(map, field)
-  if (!pair) return { value: '', present: false, locked: false }
+  if (!pair) {
+    const from = merged(map, field, doc)
+    return { value: '', present: false, locked: false, shared: from === undefined ? '' : summary(from) }
+  }
   const v = pair.value
-  if (v == null) return { value: '', present: true, locked: false }
-  if (editable(v)) return { value: scalarText(v), present: true, locked: false }
-  return { value: summary(v), present: true, locked: true }
+  if (v == null) return { value: '', present: true, locked: false, shared: '' }
+  if (editable(v)) return { value: scalarText(v), present: true, locked: false, shared: '' }
+  return { value: summary(v), present: true, locked: true, shared: '' }
 }
 
 function readList(map: YAMLMap | null, field: ListField, doc: Document): { rows: Row[]; locked: boolean } {

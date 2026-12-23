@@ -44,6 +44,10 @@ type stackView struct {
 	Job       *jobs.Info          `json:"job"`
 }
 
+func missingEngine(id string) string {
+	return id + " did not answer when Stackyard started. Install or start it, then restart Stackyard."
+}
+
 type snapshot struct {
 	containers []compose.Container
 	err        error
@@ -103,7 +107,7 @@ func (s *Server) view(ctx context.Context, st stack.Stack, snaps map[string]snap
 	}
 	e, ok := s.engine(st.Engine)
 	if !ok {
-		v.Status, v.Error = "unknown", st.Engine+" is not installed on this machine"
+		v.Status, v.Error = "unknown", missingEngine(st.Engine)
 		return v
 	}
 	snap := snaps[e.CLI()]
@@ -115,6 +119,9 @@ func (s *Server) view(ctx context.Context, st stack.Stack, snaps map[string]snap
 	}
 	if err != nil {
 		v.Status, v.Error = "invalid", err.Error()
+		if snap.err != nil { // some tools cannot even read files without their engine
+			v.Status, v.Error = "unknown", snap.err.Error()
+		}
 		for _, c := range snap.containers {
 			if c.Dir == p.Root && (st.Project == "" || c.Project == st.Project) {
 				v.count(c)
@@ -124,7 +131,7 @@ func (s *Server) view(ctx context.Context, st stack.Stack, snaps map[string]snap
 		return v
 	}
 	v.Name = model.Name
-	if dir := otherOwner(p.Root, model, snap.containers); dir != "" {
+	if dir := otherOwner(p.Root, model, snap.containers, s.boxed); dir != "" {
 		v.Status, v.Error = "clash", clashMessage(model.Name, dir)
 		return v
 	}
@@ -181,8 +188,9 @@ func (s *Server) view(ctx context.Context, st stack.Stack, snaps map[string]snap
 // otherOwner returns the folder of another stack that already uses this
 // project name. Engines tell projects apart by name only, so acting on one
 // would replace or remove the other's containers. A folder that no longer
-// exists does not count, since the stack was probably moved here.
-func otherOwner(root string, m compose.Model, list []compose.Container) string {
+// exists does not count, since the stack was probably moved here. In a container
+// that cannot be told from a folder that is not mounted, so there it counts.
+func otherOwner(root string, m compose.Model, list []compose.Container, boxed bool) string {
 	here, err := os.Stat(root)
 	if err != nil {
 		return ""
@@ -191,7 +199,8 @@ func otherOwner(root string, m compose.Model, list []compose.Container) string {
 		if c.Project != m.Name || c.Dir == "" || c.Dir == root {
 			continue
 		}
-		if there, err := os.Stat(c.Dir); err == nil && !os.SameFile(here, there) {
+		there, err := os.Stat(c.Dir)
+		if err == nil && !os.SameFile(here, there) || err != nil && boxed {
 			return c.Dir
 		}
 	}

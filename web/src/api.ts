@@ -30,7 +30,7 @@ export class ApiError extends Error {
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response
   try {
-    res = await fetch(`/api/${path}`, {
+    res = await fetch(base() + path, {
       method,
       headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -42,6 +42,9 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   if (!res.ok) throw new ApiError(res.status, data?.error ?? `Request failed (${res.status}).`)
   return data as T
 }
+
+/** location.origin leaves out a password in the address, which fetch would reject. */
+const base = () => `${location.origin}/api/`
 
 const at = (id: string) => `stacks/${encodeURIComponent(id)}`
 
@@ -71,7 +74,7 @@ export function listen(path: string, on: Record<string, (data: any, close: () =>
   const sync = () => {
     if (document.hidden) return close()
     if (source || done) return
-    source = new EventSource(`/api/${path}`)
+    source = new EventSource(base() + path)
     if (onOpen) source.onopen = onOpen
     for (const [event, fn] of Object.entries(on)) {
       source.addEventListener(event, e => fn(JSON.parse((e as MessageEvent).data), finish))
