@@ -85,3 +85,39 @@ export function Menu({ label, children }: { label: string; children: ComponentCh
     </div>
   )
 }
+
+/** A text box that keeps what is being typed until it can be applied. With `restore`, leaving it on a refused value puts the old one back. */
+export function Field({ value, label, onValue, allowEmpty, placeholder, clearOnBlur, restore }: {
+  value: string; label: string; onValue: (v: string) => string; allowEmpty?: boolean; placeholder?: string; clearOnBlur?: boolean; restore?: boolean
+}) {
+  const [text, setText] = useState(value)
+  const [error, setError] = useState('')
+  const focused = useRef(false)
+  const before = useRef(value) // while deleting, half-deleted text has already been applied
+  useEffect(() => { if (!focused.current) { setText(value); setError('') } }, [value])
+  return (
+    <span class="field">
+      <input
+        value={text} aria-label={label} placeholder={placeholder} aria-invalid={!!error} spellcheck={false} autocapitalize="off" autocomplete="off"
+        onFocus={() => { focused.current = true; before.current = value }}
+        onInput={e => {
+          const next = e.currentTarget.value
+          setText(next)
+          if (next !== '' || allowEmpty) setError(onValue(next))
+        }}
+        onBlur={() => {
+          focused.current = false
+          if (text === '' && clearOnBlur && value !== '') {
+            const refused = onValue('')
+            setError(refused)
+            if (refused) { setText(before.current); onValue(before.current) }
+          }
+          else if (text === '' && !allowEmpty) { setText(before.current); setError(value === before.current ? '' : onValue(before.current)) }
+          else if (error && restore) { setText(before.current); if (value !== before.current) onValue(before.current) }
+          else if (!error) setText(value)
+        }}
+      />
+      {error && <small class="error">{error}</small>}
+    </span>
+  )
+}

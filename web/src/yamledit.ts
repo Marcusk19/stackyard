@@ -17,7 +17,8 @@ export interface ServiceForm {
   scalars: Record<ScalarField, Value>
   lists: Record<ListField, { rows: Row[]; locked: boolean }>
 }
-export type Reading = { services: ServiceForm[]; problem: '' } | { services: null; problem: string }
+/** `storage` holds the names under the file's own top-level "volumes". */
+export type Reading = { services: ServiceForm[]; storage: string[]; problem: '' } | { services: null; problem: string }
 
 /** Thrown when a form edit cannot be made without side effects. */
 export class EditError extends Error {}
@@ -33,7 +34,9 @@ export function read(text: string): Reading {
   const doc = load(text)
   if (doc.errors.length) return { services: null, problem: doc.errors[0].message }
   const map = doc.get('services')
-  if (map == null) return { services: [], problem: '' }
+  const declared = doc.get('volumes')
+  const storage = isMap(declared) ? declared.items.map(keyText).filter(name => name !== '<<') : []
+  if (map == null) return { services: [], storage, problem: '' }
   if (!isMap(map)) return { services: null, problem: '"services" should be a list of named services.' }
   const services: ServiceForm[] = []
   for (const pair of map.items) {
@@ -55,7 +58,7 @@ export function read(text: string): Reading {
       },
     })
   }
-  return { services, problem: '' }
+  return { services, storage, problem: '' }
 }
 
 function keyText(pair: Pair): string {
@@ -350,6 +353,36 @@ export function removeRow(text: string, service: string, field: ListField, index
     next = splice(text, lineStart(text, from), lineEnd(text, contentEnd(gone)), '')
   }
   return verify(doc, next, service, field, own)
+}
+
+/** Lists a named volume under the top-level "volumes", which compose requires. */
+export function declareStorage(text: string, name: string): string {
+  const doc = load(text)
+  if (doc.errors.length) throw new EditError('Fix the YAML error first.')
+  const root = doc.contents
+  if (!isMap(root)) throw new EditError('Add this storage in the YAML.')
+  const pair = findPair(root, 'volumes')
+  const node = pair?.value
+  const own = ownValue(pair, doc) ?? {}
+  if (Object.hasOwn(own, name)) return text
+  const empty = node == null || (isScalar(node) && node.value === null && !node.source)
+  const pad = root.items.length ? indentAt(text, start(root.items[0].key)) : ''
+  const key = render(name, { flow: false })
+  let next: string
+  if (root.flow || !(empty || isMap(node))) throw new EditError('Add this storage in the YAML.')
+  else if (!pair) next = insertLines(text, contentEnd(root), `\n${pad}volumes:\n${pad}  ${key}:`)
+  else if (!isMap(node)) next = insertLines(text, start(pair.key), `${pad}  ${key}:`)
+  else if (node.flow) next = addFlow(text, node, `${key}: {}`)
+  else next = insertLines(text, contentEnd(node), `${indentAt(text, start(node.items[0].key))}${key}:`)
+
+  const after = load(next)
+  const [a, b] = [plain(doc), plain(after)] as any[]
+  if (!after.errors.length && a && b && Object.hasOwn(b.volumes ?? {}, name)) {
+    delete b.volumes[name]
+    a.volumes ??= {}
+    if (canonical(a) === canonical(b)) return next
+  }
+  throw new EditError('Add this storage in the YAML.')
 }
 
 const itemStart = (n: unknown) => start(isPair(n) ? n.key : n)

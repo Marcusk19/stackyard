@@ -129,6 +129,81 @@ legend { float: left; padding: 0; font-weight: 550; }
 legend + * { clear: both; }
 .list-row { display: flex; gap: 6px; align-items: start; }
 .add { justify-self: start; color: var(--accent-text) !important; }
+.icon { flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+/* A volume: one box in two halves. For a new one a panel hangs off it. Both share --host, so the dividing line runs on. */
+.vol { container-type: inline-size; min-width: 0; font-size: 13px; }
+.vol + .vol { margin-top: 4px; }
+.vol code { color: var(--ink); overflow-wrap: anywhere; }
+.box, .panel { --host: calc(50% - 16px); --x: 32px; }
+.box { display: grid; grid-template-columns: var(--host) minmax(0, 1fr) var(--x); border: 1px solid var(--line); border-radius: 6px; }
+.half { min-width: 0; padding: 5px 8px 4px; cursor: text; border-radius: 5px 0 0 5px; }
+.half.container, .box > .x { background: var(--bg); }
+.half.container { border-left: 1px solid var(--line); border-radius: 0; }
+.half:has(input:focus) { outline: 2px solid var(--accent); outline-offset: -1px; }
+.half:has([aria-invalid=true]) { box-shadow: inset 0 -2px var(--bad); }
+.tag { display: flex; align-items: center; gap: 4px; font-size: 12px; line-height: 16px; font-weight: 550; color: var(--muted); white-space: nowrap; }
+.tag .icon { width: 11px; height: 11px; }
+.half input { display: block; width: 100%; min-height: 24px; height: 24px; padding: 0; border: 0; border-radius: 0; background: none; font-family: var(--mono); font-size: 12px; text-overflow: ellipsis; }
+.half input:focus { outline: none; }
+.half input::placeholder { color: var(--muted); opacity: 1; }
+.box > .x { min-height: 0; padding: 0; border: 0; border-radius: 0 5px 5px 0; color: var(--muted); }
+.box > .x:hover { background: var(--raised); color: var(--ink); }
+.check { display: flex; align-items: center; gap: 8px; min-height: 24px; cursor: pointer; }
+.check input { min-height: 0; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); flex: none; }
+.options { display: flex; flex-wrap: wrap; gap: 0 14px; align-items: center; margin-top: 3px; font-size: 12px; color: var(--muted); }
+
+.vol.open { scroll-margin: 12px 0 64px; }
+.stack-page:has(.console) .vol.open { scroll-margin-bottom: 352px; }
+.vol.open .box { border-color: var(--muted); border-bottom: 0; border-radius: 6px 6px 0 0; }
+.vol.open .half, .vol.open .x { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.vol.open .half.container { border-left-color: var(--muted); }
+.half.on { box-shadow: inset 0 -2px var(--accent); }
+.half.on .tag { color: var(--accent-text); }
+.panel { border: 1px solid var(--muted); border-top: 0; border-radius: 0 0 8px 8px; }
+.cols { display: grid; grid-template-columns: var(--host) minmax(0, 1fr); height: 274px; border-top: 1px solid var(--line); }
+.col { min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 4px; }
+.col.container { background: var(--bg); border-left: 1px solid var(--muted); }
+.list { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.opt { display: flex; align-items: center; gap: 7px; min-height: 34px; min-width: 0; padding: 0 7px; border-radius: 6px; cursor: pointer; }
+.opt:hover { background: var(--raised); }
+.opt.at { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--raised); }
+.opt .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.opt .icon { color: var(--muted); }
+.opt .icon.tick { color: var(--accent-text); }
+.opt.chosen .name { font-weight: 600; }
+.where { display: flex; align-items: center; gap: 4px; min-height: 34px; }
+.opt.up { flex: none; min-height: 32px; padding: 0 8px 0 5px; gap: 3px; color: var(--accent-text); font-weight: 500; }
+.opt.up .icon { color: inherit; }
+/* Cut on the left, since paths differ at the end. */
+.here { flex: 1; min-width: 0; padding: 0 7px 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; font-family: var(--mono); font-size: 12px; font-weight: 600; }
+.opt.use { flex: none; justify-content: center; margin: 2px 2px 4px; min-height: 32px; border: 1px solid var(--line); background: var(--surface); font-weight: 500; }
+.opt.use .name { flex: none; font-weight: 500; }
+.col.on .opt.use { background: var(--accent); border-color: var(--accent); color: #fff; }
+.col.on .opt.use:hover { background: color-mix(in srgb, var(--accent) 88%, #000); }
+.opt.use.at { outline-color: var(--ink); outline-offset: 1px; }
+.col .opt.use.chosen, .col .opt.use[aria-disabled=true] { background: none; border-color: transparent; color: var(--muted); cursor: default; }
+.col .opt.use.chosen { color: var(--accent-text); }
+.note { padding: 6px 7px; font-size: 12px; color: var(--muted); }
+.more { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; }
+.naming { display: grid; gap: 4px; border-top: 1px solid var(--line); margin-top: 4px; padding: 6px 3px 3px; }
+.naming label { font-size: 12px; font-weight: 550; color: var(--muted); }
+.naming div { display: flex; gap: 4px; }
+.naming input { flex: 1; width: 0; font-family: var(--mono); font-size: 12px; }
+.naming button { padding: 0 8px; }
+.foot { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; align-items: end; padding: 8px 10px; border-top: 1px solid var(--line); }
+.foot .check { grid-column: 1 / -1; }
+.says { min-height: 36px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.says.error { color: var(--bad); }
+/* Too narrow for two equal sides: the side in use gets the room. */
+@container (max-width: 360px) {
+  .box, .panel { --x: 26px; }
+  .on-host .box, .on-host .panel { --host: 57%; }
+  .on-container .box, .on-container .panel { --host: 119px; }
+  .col:not(.on) .up .name { display: none; }
+}
+@media (pointer: coarse) { .opt { min-height: 40px; } .opt.use { min-height: 38px; } }
 .editor-pane { overflow: hidden; position: sticky; top: 12px; }
 .editor .cm-editor { height: max(320px, calc(100vh - 270px)); font-size: 13px; background: var(--surface); }
 .editor .cm-editor.cm-focused { outline: none; }

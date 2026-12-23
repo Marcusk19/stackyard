@@ -34,7 +34,9 @@ type serviceView struct {
 type stackView struct {
 	stack.Stack
 	Name      string              `json:"name"`
-	Status    string              `json:"status"` // running, partial, stopped, down, invalid, clash, unknown
+	Root      string              `json:"root"`    // what ./ means in the compose files
+	Visible   string              `json:"visible"` // the top folder of the host that we can see
+	Status    string              `json:"status"`  // running, partial, stopped, down, invalid, clash, unknown
 	Running   int                 `json:"running"`
 	Total     int                 `json:"total"`
 	Pending   bool                `json:"pending"` // a deploy would change something
@@ -104,6 +106,15 @@ func (s *Server) view(ctx context.Context, st stack.Stack, snaps map[string]snap
 	if v.Name == "" {
 		v.Name = filepath.Base(st.Dir)
 	}
+	p, err := project(st)
+	v.Root, v.Visible = p.Root, "/"
+	if s.boxed {
+		// Everything else we see is our own container, not the host.
+		v.Visible = p.Root
+		if s.stacks != "" {
+			v.Visible = filepath.Clean(s.stacks)
+		}
+	}
 	if j := s.jobs.Latest(st.ID); j != nil {
 		info := j.Info()
 		v.Job = &info
@@ -115,7 +126,6 @@ func (s *Server) view(ctx context.Context, st stack.Stack, snaps map[string]snap
 	}
 	snap := snaps[e.CLI()]
 
-	p, err := project(st)
 	var model compose.Model
 	if err == nil {
 		model, err = e.Model(ctx, p)
@@ -212,6 +222,13 @@ func otherOwner(root string, m compose.Model, list []compose.Container, boxed bo
 
 func clashMessage(name, dir string) string {
 	return fmt.Sprintf("The project name %q is already used by the containers of %s. Add a top-level \"name:\" with a different name to one of the two compose files.", name, dir)
+}
+
+// has reports whether a container, given by its full ID, belongs to this stack.
+func (v stackView) has(id string) bool {
+	match := func(c compose.Container) bool { return c.ID == id }
+	return slices.ContainsFunc(v.Leftovers, match) ||
+		slices.ContainsFunc(v.Services, func(s serviceView) bool { return slices.ContainsFunc(s.Containers, match) })
 }
 
 func (v *stackView) count(c compose.Container) {
