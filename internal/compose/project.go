@@ -273,6 +273,10 @@ func (e Engine) commands(p Project, a Action, services []string) ([][]string, er
 		return nil, nil // Perform pulls for these tools
 	case Redeploy:
 		if e.v2 {
+			// A whole-stack redeploy makes what runs match the files.
+			if len(services) == 0 {
+				return [][]string{pull, cmd("up", "-d", "--remove-orphans")}, nil
+			}
 			return [][]string{pull, cmd("up", "-d")}, nil
 		}
 		// Other tools only recreate when the YAML changed, so a new image
@@ -283,7 +287,7 @@ func (e Engine) commands(p Project, a Action, services []string) ([][]string, er
 	case Stop:
 		return [][]string{cmd("stop")}, nil
 	case Down:
-		return [][]string{cmd("down")}, nil
+		return [][]string{cmd("down", "--remove-orphans")}, nil
 	case Cleanup:
 		if e.v2 {
 			return [][]string{cmd("up", "-d", "--remove-orphans")}, nil
@@ -319,6 +323,14 @@ func (e Engine) Perform(ctx context.Context, p Project, m Model, a Action, servi
 		if before, err = e.Containers(ctx); err != nil {
 			return err
 		}
+		if a == Deploy && slices.ContainsFunc(before, func(c Container) bool {
+			return c.Project == m.Name && c.NewImage && slices.ContainsFunc(targets, func(s Service) bool { return s.Name == c.Service })
+		}) {
+			commands, err = e.commands(p, Redeploy, services) // plain up would ignore the new image
+			if err != nil {
+				return err
+			}
+		}
 	}
 	for _, args := range commands {
 		if err := echo(ctx, p.Dir, w, args); err != nil {
@@ -330,7 +342,7 @@ func (e Engine) Perform(ctx context.Context, p Project, m Model, a Action, servi
 			return err
 		}
 	}
-	if !e.v2 && a == Cleanup {
+	if !e.v2 && (a == Cleanup || a == Redeploy && len(services) == 0) {
 		// podman-compose counts services with an inactive profile as orphans.
 		return e.removeOrphans(ctx, p, m, w)
 	}

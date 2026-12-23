@@ -29,10 +29,14 @@ type Server struct {
 	feed     *feed
 	password string
 	assets   fs.FS
+	stacks   string // where the folder picker starts
+	self     string // ID of the container we run in, or ""
+	boxed    bool   // running in a container
 }
 
-func New(reg *stack.Registry, engines []compose.Engine, password string, assets fs.FS) *Server {
-	s := &Server{registry: reg, engines: engines, password: password, assets: assets, feed: newFeed()}
+func New(reg *stack.Registry, engines []compose.Engine, password, stacksDir string, assets fs.FS) *Server {
+	s := &Server{registry: reg, engines: engines, password: password, assets: assets, feed: newFeed(),
+		stacks: stacksDir, self: ownContainer("/proc/self/mountinfo"), boxed: inContainer()}
 	s.jobs = jobs.NewManager(s.feed.publish)
 	return s
 }
@@ -67,11 +71,15 @@ func (s *Server) Handler() http.Handler {
 	handle("DELETE /api/stacks/{id}/job", s.cancelJob)
 	handle("GET /api/stacks/{id}/job/stream", s.streamJob)
 	handle("GET /api/stacks/{id}/logs/{container}", s.streamLogs)
+	handle("GET /api/stacks/{id}/logs", s.streamStackLogs)
 	handle("GET /api/suggestions", s.listSuggestions)
 	handle("GET /api/browse", s.browse)
 	handle("GET /api/events", s.streamEvents)
 	mux.Handle("GET /", http.FileServerFS(s.assets))
-	return s.guard(mux)
+	outer := http.NewServeMux()
+	outer.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, "ok\n") })
+	outer.Handle("/", s.guard(mux))
+	return outer
 }
 
 type httpError struct {
@@ -294,7 +302,7 @@ func (s *Server) target(r *http.Request) (stack.Stack, compose.Engine, compose.P
 	}
 	e, ok := s.engine(st.Engine)
 	if !ok {
-		return st, e, compose.Project{}, bad("%s is not installed on this machine", st.Engine)
+		return st, e, compose.Project{}, bad("%s", missingEngine(st.Engine))
 	}
 	p, err := project(st)
 	return st, e, p, err
@@ -380,8 +388,11 @@ func (s *Server) startJob(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if dir := otherOwner(p.Root, m, list); dir != "" {
+	if dir := otherOwner(p.Root, m, list, s.boxed); dir != "" {
 		return httpError{http.StatusConflict, clashMessage(m.Name, dir)}
+	}
+	if s.hostsUs(m, in.Action, in.Services, list) {
+		return httpError{http.StatusConflict, "Stackyard itself runs in this stack, so this would stop it halfway. Run docker compose pull && docker compose up -d in " + st.Dir + " on the host instead."}
 	}
 	j, err := s.jobs.Start(st.ID, e.CLI()+"/"+m.Name, string(in.Action), in.Services, func(ctx context.Context, out io.Writer) error {
 		return e.Perform(ctx, p, m, in.Action, in.Services, out)
@@ -414,6 +425,9 @@ type dirEntry struct {
 // browse lists the folders inside a folder, for the add-stack picker.
 func (s *Server) browse(w http.ResponseWriter, r *http.Request) error {
 	dir := r.URL.Query().Get("dir")
+	if dir == "" {
+		dir = s.stacks
+	}
 	if dir == "" {
 		home, err := os.UserHomeDir()
 		if err != nil {

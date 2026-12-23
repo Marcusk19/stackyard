@@ -79,6 +79,17 @@ func (e Engine) CLI() string { return e.cli }
 
 // Containers lists every compose container the engine knows, running or not.
 func (e Engine) Containers(ctx context.Context) ([]Container, error) {
+	// A container can vanish between listing and inspecting. Docker then still
+	// prints the others, but Podman prints nothing, so look again.
+	for try := 1; ; try++ {
+		list, err := e.containers(ctx)
+		if err == nil || try == 4 || !strings.Contains(strings.ToLower(err.Error()), "no such") && !strings.Contains(err.Error(), "no container with") {
+			return list, err
+		}
+	}
+}
+
+func (e Engine) containers(ctx context.Context) ([]Container, error) {
 	ids, err := output(ctx, "", nil, e.cli, "ps", "-aq", "--no-trunc", "--filter", "label="+labelProject)
 	if err != nil {
 		return nil, err
@@ -87,14 +98,13 @@ func (e Engine) Containers(ctx context.Context) ([]Container, error) {
 	if len(fields) == 0 {
 		return nil, nil
 	}
-	// A container can vanish between the two calls. The tool then fails but
-	// still prints the others, so only give up when nothing parses.
 	out, runErr := output(ctx, "", nil, append([]string{e.cli, "inspect", "--type", "container"}, fields...)...)
 	var raw []inspected
-	if err := json.Unmarshal(out, &raw); err != nil {
-		if runErr != nil {
-			return nil, runErr
-		}
+	err = json.Unmarshal(out, &raw)
+	if runErr != nil && len(raw) == 0 {
+		return nil, runErr
+	}
+	if err != nil {
 		return nil, fmt.Errorf("read %s inspect: %w", e.cli, err)
 	}
 
@@ -194,11 +204,6 @@ func fullRef(ref string) string {
 		ref += ":latest"
 	}
 	return ref
-}
-
-// Logs streams a container's recent and new log lines to w until ctx ends.
-func (e Engine) Logs(ctx context.Context, containerID string, w io.Writer) error {
-	return Run(ctx, "", w, []string{e.cli, "logs", "-f", "--tail", "300", containerID})
 }
 
 // Events calls onEvent for each container event until ctx ends or the engine goes away.

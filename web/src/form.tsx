@@ -10,12 +10,13 @@ function Field({ value, label, onValue, allowEmpty, placeholder, clearOnBlur }: 
   const [text, setText] = useState(value)
   const [error, setError] = useState('')
   const focused = useRef(false)
+  const before = useRef(value) // while deleting, half-deleted text has already been applied
   useEffect(() => { if (!focused.current) { setText(value); setError('') } }, [value])
   return (
     <span class="field">
       <input
         value={text} aria-label={label} placeholder={placeholder} aria-invalid={!!error} spellcheck={false} autocapitalize="off" autocomplete="off"
-        onFocus={() => { focused.current = true }}
+        onFocus={() => { focused.current = true; before.current = value }}
         onInput={e => {
           const next = e.currentTarget.value
           setText(next)
@@ -23,7 +24,12 @@ function Field({ value, label, onValue, allowEmpty, placeholder, clearOnBlur }: 
         }}
         onBlur={() => {
           focused.current = false
-          if (text === '' && clearOnBlur && value !== '') setError(onValue(''))
+          if (text === '' && clearOnBlur && value !== '') {
+            const refused = onValue('')
+            setError(refused)
+            if (refused) { setText(before.current); onValue(before.current) }
+          }
+          else if (text === '' && !allowEmpty) { setText(before.current); setError(value === before.current ? '' : onValue(before.current)) }
           else if (!error) setText(value)
         }}
       />
@@ -53,11 +59,12 @@ export function ServiceFormView({ form, onEdit }: { form: ServiceForm; onEdit: (
         <span class="label">{label}</span>
         {v.locked
           ? <span class="locked" title="Edit this in the YAML">{v.value}</span>
-          : <Field value={v.value} label={label} placeholder={placeholder} clearOnBlur onValue={next => apply(t => setScalar(t, form.name, field, next))} />}
+          : <Field value={v.value} label={label} placeholder={v.shared ? `${v.shared} (shared)` : placeholder} clearOnBlur onValue={next => apply(t => setScalar(t, form.name, field, next))} />}
       </div>
     )
   }
   const restart = form.scalars.restart
+  const [restartError, setRestartError] = useState('')
   const choices = ['no', 'always', 'on-failure', 'unless-stopped']
   if (restart.value && !choices.includes(restart.value)) choices.push(restart.value)
   return (
@@ -67,11 +74,12 @@ export function ServiceFormView({ form, onEdit }: { form: ServiceForm; onEdit: (
       <label class="form-row">
         <span class="label">Restart</span>
         <select value={restart.value} disabled={restart.locked}
-          onChange={e => { const v = e.currentTarget.value; apply(t => setScalar(t, form.name, 'restart', v)) }}>
-          <option value="">Not set</option>
+          onChange={e => { const v = e.currentTarget.value; setRestartError(apply(t => setScalar(t, form.name, 'restart', v))) }}>
+          <option value="">{restart.shared ? `${restart.shared} (shared)` : 'Not set'}</option>
           {choices.map(c => <option key={c} value={c}>{c}</option>)}
         </select>
       </label>
+      {restartError && <small class="error">{restartError}</small>}
       {(['ports', 'volumes', 'environment', 'labels'] as const).map(f => <Rows key={f} form={form} field={f} apply={apply} />)}
     </div>
   )

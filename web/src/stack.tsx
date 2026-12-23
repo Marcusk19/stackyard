@@ -9,7 +9,7 @@ import { ago, Badge, ContainerState, Dialog, Menu, Notice, StackStatus } from '.
 import { read } from './yamledit.ts'
 
 interface Props {
-  id: string; tab: 'services' | 'configure'; engines: Engine[]; version: number; onChanged: () => void
+  id: string; tab: 'services' | 'configure'; engines: Engine[]; version: number; startedJob: { current: number }; onChanged: () => void
   drafts: Drafts; setDrafts: (d: Drafts) => void
 }
 
@@ -21,7 +21,7 @@ const errorTitle: Partial<Record<Stack['status'], string>> = {
 
 type Problem = { file: string; message: string; kind: 'invalid' | 'conflict' | 'other' }
 
-export function StackPage({ id, tab, engines, version, onChanged, drafts: saved, setDrafts: keep }: Props) {
+export function StackPage({ id, tab, engines, version, startedJob, onChanged, drafts: saved, setDrafts: keep }: Props) {
   const [stack, setStack] = useState<Stack | null>(null)
   const [error, setError] = useState('')
   const [loadError, setLoadError] = useState('')
@@ -51,7 +51,7 @@ export function StackPage({ id, tab, engines, version, onChanged, drafts: saved,
       if (saves.current === began) setDrafts(merge(latest.current, d.files))
       // Show output of a job started elsewhere, such as the overview.
       const job = d.stack.job
-      if (job?.state === 'running' && shownJob.current !== job.id) { shownJob.current = job.id; setView({ kind: 'job', id: job.id }) }
+      if (job && (job.state === 'running' || job.id === startedJob.current) && shownJob.current !== job.id) { startedJob.current = 0; shownJob.current = job.id; setView({ kind: 'job', id: job.id }) }
     } catch (e) { if (alive.current) setLoadError((e as Error).message) }
   }, version)
 
@@ -131,6 +131,7 @@ export function StackPage({ id, tab, engines, version, onChanged, drafts: saved,
         <span class="grow" />
         <button class={stack.pending ? 'primary' : ''} disabled={busy} onClick={() => run('deploy')}>Deploy</button>
         <button class={stack.pending ? '' : 'primary'} disabled={busy} onClick={() => run('redeploy')}>Pull and redeploy</button>
+        <button disabled={!stack.total || stack.status === 'down' || !!errorTitle[stack.status]} onClick={() => setView({ kind: 'stack-logs' })}>Logs</button>
         <Menu label="More">
           <button disabled={busy} onClick={() => run('pull')}>Pull images only</button>
           <button disabled={busy} onClick={() => run('restart')}>Restart</button>
@@ -211,7 +212,7 @@ function Services({ stack, busy, onRun, onConfigure, onLogs }: {
               {s.containers.length > 0 && <button disabled={busy} onClick={() => onRun('restart', [s.name])}>Restart</button>}
             </div>
             {s.containers.map(c => <ContainerRow key={c.id} c={c} onLogs={onLogs} />)}
-            {!s.containers.length && <p class="muted">{s.profiles?.length ? `Only runs with profile ${s.profiles.join(' or ')}.` : 'Not deployed yet.'}</p>}
+            {!s.containers.length && <p class="muted">{s.profiles?.length ? `Only runs with profile ${s.profiles.join(' or ')}.` : stack.status === 'unknown' ? 'State unknown.' : 'Not deployed yet.'}</p>}
           </article>
         ))}
       </div>}

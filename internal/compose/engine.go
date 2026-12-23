@@ -75,8 +75,14 @@ func Detect(ctx context.Context) []Engine {
 func command(ctx context.Context, dir string, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
 	cmd.Dir = dir
+	podman := strings.HasPrefix(args[0], "podman")
 	for _, kv := range os.Environ() {
-		switch k, _, _ := strings.Cut(kv, "="); k {
+		k, _, _ := strings.Cut(kv, "=")
+		// podman compose would follow these to Docker, while podman does not.
+		if podman && (k == "DOCKER_HOST" || k == "DOCKER_CONTEXT") {
+			continue
+		}
+		switch k {
 		case "COMPOSE_PROJECT_NAME", "COMPOSE_FILE", "COMPOSE_PROFILES", "COMPOSE_ENV_FILES", "STACKYARD_PASSWORD", "PWD":
 		default:
 			cmd.Env = append(cmd.Env, kv)

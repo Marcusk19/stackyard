@@ -33,6 +33,7 @@ func main() {
 func run() error {
 	listen := flag.String("listen", "127.0.0.1:8420", "address to listen on")
 	data := flag.String("data", "", "file that remembers your stacks (default: your config directory)")
+	stacks := flag.String("stacks", "", "folder where Add stack starts looking (default: your home folder)")
 	flag.Parse()
 	if flag.NArg() > 0 {
 		return fmt.Errorf("unexpected argument %q", flag.Arg(0))
@@ -74,7 +75,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	srv := server.New(registry, engines, password, assets)
+	srv := server.New(registry, engines, password, *stacks, assets)
 	srv.Watch(ctx)
 
 	ln, err := net.Listen("tcp", *listen)

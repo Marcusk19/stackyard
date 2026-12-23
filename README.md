@@ -16,6 +16,7 @@ Open http://localhost:8420, choose **Add stack** and pick a folder.
 |---|---|---|
 | `-listen` | `127.0.0.1:8420` | Address to listen on |
 | `-data` | your config directory | File that remembers which folders you added |
+| `-stacks` | your home folder | Where **Add stack** starts looking |
 
 ### Open it to your network
 
@@ -27,12 +28,37 @@ STACKYARD_PASSWORD=... ./stackyard -listen 0.0.0.0:8420
 
 Any user name works. The connection is plain HTTP, so put a TLS proxy in front of it on a network you do not trust.
 
+## Run it as a container
+
+For a homelab, next to the stacks it manages:
+
+```sh
+docker login ghcr.io -u YOUR_GITHUB_NAME    # the image is private
+cp .env.example .env                        # set STACKS_DIR and STACKYARD_PASSWORD
+docker compose up -d
+```
+
+You only need [compose.yaml](compose.yaml) and [.env.example](.env.example) on the server, not the whole repository. For the login, use a classic GitHub token with only the `read:packages` scope.
+
+GitHub builds the image for amd64 and arm64 after every push to `main`, once the tests pass. A tag such as `v1.2.0` also publishes `1.2.0`. To build it yourself, run `docker build -t ghcr.io/marcusk19/stackyard:latest .`
+
+
+- **`STACKS_DIR`** is the folder that holds your stacks. It is mounted at the same path inside the container, so `./data` in a compose file still means the folder on the host. Stacks outside it cannot be managed.
+- **The Docker socket** gives Stackyard full control of the machine. Keep it on your home network or behind a TLS proxy.
+- **Podman:** set `DOCKER_SOCK` to the Podman socket. This setup has not been tested.
+- **Private registries:** mount your login with `~/.docker/config.json:/root/.docker/config.json:ro`.
+- **Updating Stackyard:** do it on the host with `docker compose pull && docker compose up -d`. It refuses to stop or redeploy the stack it runs in, because that would cut off its own job.
+
+`/healthz` answers without a password, for uptime checks.
+
 ## How it behaves
 
 - **Your files stay yours.** The form changes only the characters it needs, so comments and layout survive. Anything it cannot change safely, such as a value shared through a YAML anchor, is left to the YAML editor.
 - **Saving checks first.** The compose tool validates the text, and a file that changed on disk is never overwritten without asking.
-- **"Changes" means a deploy would do something.** Compose v2 tells Stackyard exactly which services changed. Other tools cannot, so Stackyard says "Files edited" when a file is newer than the container.
-- **Pull and redeploy** fetches images first and stops if one fails, so a bad tag never takes down what is running.
+- **"Changes" means a deploy would do something.** Compose v2 tells Stackyard exactly which services changed. Other tools cannot, so Stackyard says "Files edited" when a file is newer than the container. After a change that matters to no container, such as a comment, that note stays until you pull and redeploy.
+- **Pull and redeploy** is `pull`, then `up -d --remove-orphans`. It stops if a pull fails, so a bad tag never takes down what is running. For a single service it leaves orphans alone.
+- **Deploy** is `up -d`. It lists containers the file no longer mentions, but keeps them.
+- **Logs** stream live, for one container or the whole stack.
 - **Two stacks cannot share a project name** on one engine. Stackyard refuses to act on the second one, because it would replace the first one's containers.
 - **Removing a stack** from the dashboard leaves its files and containers alone.
 

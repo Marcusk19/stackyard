@@ -1,0 +1,20 @@
+# Runs Stackyard next to the stacks it manages.
+services:
+  stackyard:
+    image: ghcr.io/marcusk19/stackyard:latest
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 2m  # lets a running deploy finish
+    ports:
+      - "${STACKYARD_PORT:-8420}:8420"
+    environment:
+      STACKYARD_PASSWORD: ${STACKYARD_PASSWORD:?Set STACKYARD_PASSWORD in .env}
+    command: ["-stacks", "${STACKS_DIR:?Set STACKS_DIR in .env}"]
+    volumes:
+      # Gives Stackyard full control of this machine's containers.
+      - ${DOCKER_SOCK:-/var/run/docker.sock}:/var/run/docker.sock
+      # Same path on both sides, so ./folders in your compose files mean the same.
+      - ${STACKS_DIR}:${STACKS_DIR}
+      - data:/data
+volumes:
+  data:
