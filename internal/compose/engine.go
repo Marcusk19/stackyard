@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"os/exec"
 	"strings"
@@ -32,7 +33,6 @@ var candidates = []Engine{
 	{ID: "docker", Label: "Docker", cli: "docker", compose: []string{"docker", "compose"}},
 	{ID: "docker-compose", Label: "docker-compose", cli: "docker", compose: []string{"docker-compose"}},
 	{ID: "podman", Label: "Podman", cli: "podman", compose: []string{"podman", "compose"}},
-	{ID: "podman-compose", Label: "podman-compose", cli: "podman", compose: []string{"podman-compose"}},
 	{ID: "nerdctl", Label: "nerdctl", cli: "nerdctl", compose: []string{"nerdctl", "compose"}},
 }
 
@@ -54,6 +54,10 @@ func Detect(ctx context.Context) []Engine {
 				return
 			}
 			e.v2 = strings.Contains(string(out), "Docker Compose version")
+			if e.ID == "podman" && !e.v2 {
+				log.Print("Podman is not offered: \"podman compose\" runs podman-compose here, which Stackyard does not support. Install docker-compose and restart.")
+				return
+			}
 			found[i] = &e
 		}()
 	}
@@ -91,7 +95,7 @@ func command(ctx context.Context, dir string, args ...string) *exec.Cmd {
 	if dir != "" {
 		cmd.Env = append(cmd.Env, "PWD="+dir)
 	}
-	cmd.Env = append(cmd.Env, "PODMAN_COMPOSE_WARNING_LOGS=false", "NO_COLOR=1", "PYTHONUNBUFFERED=1")
+	cmd.Env = append(cmd.Env, "PODMAN_COMPOSE_WARNING_LOGS=false", "NO_COLOR=1")
 	// Own process group: Ctrl-C on the server must not kill a deploy halfway,
 	// and stopping a job has to reach the plugin processes underneath.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
@@ -117,22 +121,8 @@ func output(ctx context.Context, dir string, stdin []byte, args ...string) ([]by
 	if ctx.Err() != nil {
 		return stdout.Bytes(), fmt.Errorf("%s: %w", args[0], ctx.Err())
 	}
-	if msg := message(stderr.String()); msg != "" {
+	if msg := strings.TrimSpace(stderr.String()); msg != "" {
 		return stdout.Bytes(), errors.New(msg)
 	}
 	return stdout.Bytes(), fmt.Errorf("%s: %w", strings.Join(args[:min(2, len(args))], " "), err)
-}
-
-// message reduces a Python traceback to the part that says what went wrong.
-func message(stderr string) string {
-	s := strings.TrimSpace(stderr)
-	if i := strings.LastIndex(s, "Traceback (most recent call last):"); i >= 0 {
-		lines := strings.Split(s[i:], "\n")
-		for j := 1; j < len(lines); j++ {
-			if lines[j] != "" && lines[j][0] != ' ' {
-				return strings.Join(lines[j:], "\n")
-			}
-		}
-	}
-	return s
 }

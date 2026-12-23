@@ -2,7 +2,7 @@
 
 A web dashboard for your compose stacks. Point it at folders that hold compose files, then edit, pull and redeploy from the browser.
 
-It works with Docker Compose, `podman compose`, `podman-compose` and `nerdctl compose`. Stackyard finds the ones you have installed, and each stack can use a different one.
+It works with Docker Compose, `podman compose` and `nerdctl compose`. Stackyard finds the ones you have installed, and each stack can use a different one. Podman needs Docker's `docker-compose` installed to run compose files. The separate `podman-compose` tool is not supported.
 
 ## Run it
 
@@ -62,12 +62,9 @@ GitHub builds the image for amd64 and arm64 after every push to `main`, once the
 - **Two stacks cannot share a project name** on one engine. Stackyard refuses to act on the second one, because it would replace the first one's containers.
 - **Removing a stack** from the dashboard leaves its files and containers alone.
 
-### Limits of `podman-compose`
+### Coming from `podman-compose`
 
-- It checks YAML syntax but not key names, so a typo such as `imagex:` passes the check.
-- Redeploying one service also recreates the services it depends on.
-
-If you have both, `podman compose` with Docker's compose provider has neither limit.
+Run `podman-compose down` in the stack's folder, then deploy it from Stackyard. Named volumes stay. Until then Stackyard refuses to act on the stack, because Compose would start a second copy of every container.
 
 ## Work on it
 

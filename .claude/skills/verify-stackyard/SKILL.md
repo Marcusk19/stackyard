@@ -21,7 +21,7 @@ This machine runs the user's real containers, and **Add stack** offers them unde
 
 ```sh
 RUN=$($S/start.sh)                          # first engine that answers
-RUN=$($S/start.sh --engine podman-compose)  # or a specific one
+RUN=$($S/start.sh --engine podman)  # or a specific one
 RUN=$($S/start.sh --password s3cret)        # password mode
 ```
 
@@ -75,7 +75,7 @@ cat "$DIR/compose.yaml"
 - "Deployed" in the job panel is what the app claims. The engine has the last word.
 - Copy a file before editing it, then `diff` it afterwards. "Comments survived" needs that diff.
 - A check that could not run is inconclusive. Do not count it as passed.
-- Engines differ most under `podman-compose`. A change in `internal/compose` needs a run there as well as on Docker or `podman`.
+- A change in `internal/compose` needs a run on Docker and on Podman.
 
 ## Cleanup
 

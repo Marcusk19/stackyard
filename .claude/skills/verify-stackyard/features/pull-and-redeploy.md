@@ -20,12 +20,12 @@
 
 ## Driving it with playwright-cli
 
-Run the steps in order. The same steps work on Docker and on `podman-compose`: set `ENGINE` and `CLI` and run them once for each.
+Run the steps in order. The same steps work on Docker and on Podman: set `ENGINE` and `CLI` and run them once for each.
 
 To prove that a pull brings a new image, an old image first gets the tag that the stack uses. `1.36.0` is a tag that only this file uses. `facts` prints name, container ID, image ID and start time of both containers.
 
 ```sh
-ENGINE=docker; CLI=docker      # or: ENGINE=podman-compose; CLI=podman
+ENGINE=docker; CLI=docker      # or: ENGINE=podman; CLI=podman
 RUN=$($S/start.sh --engine $ENGINE)
 DIR=$($S/stack.sh $RUN demo); ID=$($S/seed.sh $RUN demo); T="${DIR%/*}"
 IMG=docker.io/library/busybox:1.36.0
@@ -173,8 +173,6 @@ $S/stop.sh $RUN
 - Use a pattern such as `/^Deployed/` for the panel. Plain text in `hasText` ignores case, so "Deployed" also matches "Redeployed".
 - "New image ready" means that the tag and the container point at different images. It also shows when the tag moves to an older one.
 - `Deploy` never downloads a newer image. It only uses one that is already on the machine under the tag.
-- On `podman-compose`, `Pull and redeploy` recreates every container of the stack, and so does `Deploy` when one image is new. On Docker a container whose image and settings are the same keeps its ID.
-- The failure text differs. Docker says "Failed (exit status 1)" with the reason in the output. `podman-compose` says "Failed (could not pull …, so no container was changed: exit status 125)".
-- On `podman-compose` a good redeploy can print lines such as "Error: no container with name or ID". The panel header decides, then `facts`.
+- A container whose image and settings are the same keeps its ID.
 - Image IDs start with `sha256:` on Docker and not on Podman. Compare IDs from the same engine only.
 - Run this file once at a time per engine. Two runs would move the same `1.36.0` tag. `stop.sh` leaves the images.

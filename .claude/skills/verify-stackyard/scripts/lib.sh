@@ -16,7 +16,7 @@ load() {
   . "$f"
 }
 
-cli_for() { case "$1" in docker) echo docker ;; podman|podman-compose) echo podman ;; nerdctl) echo nerdctl ;; *) die "unknown engine $1" ;; esac; }
+cli_for() { case "$1" in docker) echo docker ;; podman) echo podman ;; nerdctl) echo nerdctl ;; *) die "unknown engine $1" ;; esac; }
 reachable() { "$1" ps -q >/dev/null 2>&1; }
 proc_start() { ps -o lstart= -p "$1" 2>/dev/null | sed 's/  */ /g;s/^ //;s/ $//'; }
 

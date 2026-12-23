@@ -390,6 +390,9 @@ func (s *Server) startJob(w http.ResponseWriter, r *http.Request) error {
 	if dir := otherOwner(p.Root, m, list, s.boxed); dir != "" {
 		return httpError{http.StatusConflict, clashMessage(m.Name, dir)}
 	}
+	if in.Action != compose.Pull && slices.ContainsFunc(list, func(c compose.Container) bool { return c.Project == m.Name && c.PodmanCompose }) {
+		return httpError{http.StatusConflict, "This stack still has containers made by podman-compose, which Stackyard cannot replace. Run podman-compose down in " + st.Dir + " first, then deploy here. Named volumes stay."}
+	}
 	if s.hostsUs(m, in.Action, in.Services, list) {
 		return httpError{http.StatusConflict, "Stackyard itself runs in this stack, so this would stop it halfway. Run docker compose pull && docker compose up -d in " + st.Dir + " on the host instead."}
 	}

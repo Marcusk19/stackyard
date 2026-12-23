@@ -92,7 +92,7 @@ function App() {
 
 function Overview({ stacks, engines, onAdd, onRun }: { stacks: Stack[]; engines: Engine[]; onAdd: () => void; onRun: (id: string, a: Action) => void }) {
   if (!engines.length) {
-    return <Notice>No compose tool was found. Install Docker Compose, podman-compose or nerdctl, then restart Stackyard.</Notice>
+    return <Notice>No compose tool was found. Install Docker Compose (Podman needs it too) or nerdctl, then restart Stackyard.</Notice>
   }
   if (!stacks.length) {
     return (

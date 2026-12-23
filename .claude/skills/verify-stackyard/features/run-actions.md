@@ -25,10 +25,10 @@ A user deploys, restarts, stops or takes down a stack, restarts one service, cle
 
 ## Driving it with playwright-cli
 
-Run the steps in order. The same steps work on Docker and on `podman-compose`: set `ENGINE` and `CLI` and run them once for each. `debug` is a service behind the profile `tools`. `facts` prints name, container ID, state and start time.
+Run the steps in order. The same steps work on Docker and on Podman: set `ENGINE` and `CLI` and run them once for each. `debug` is a service behind the profile `tools`. `facts` prints name, container ID, state and start time.
 
 ```sh
-ENGINE=docker; CLI=docker      # or: ENGINE=podman-compose; CLI=podman
+ENGINE=docker; CLI=docker      # or: ENGINE=podman; CLI=podman
 RUN=$($S/start.sh --engine $ENGINE)
 DIR=$($S/stack.sh $RUN acts); ID=$($S/seed.sh $RUN acts); T="${DIR%/*}"
 cat >> "$DIR/compose.yaml" <<'Y'
@@ -181,9 +181,6 @@ $S/stop.sh $RUN
 - The header `Restart` is inside the `More` menu and has the same name as each service's button. Look for it in `.menu-items`.
 - Buttons turn off when the page has read the new state, not at the click. Over Podman that takes a few seconds, so wait for `button:disabled`. A job sent in between gets the 409.
 - Exit code 137 is normal here. The sample stack gives its containers no time to stop.
-- Container names are `…-web-1` on Docker and `…_web_1` on `podman-compose`.
-- After `Stop` and `Deploy`, Docker starts the same containers and leaves `debug` stopped, so the header says "Partly running 2 of 3". `podman-compose` makes new containers and removes the stopped `debug`.
+- After `Stop` and `Deploy`, Compose starts the same containers and leaves `debug` stopped, so the header says "Partly running 2 of 3".
 - `Cancel` does not roll back. Canceling `Pull and redeploy` on Docker while a container was being replaced left new containers in state "Created" and nothing running once the old one had stopped.
-- `Cancel` on `podman-compose` prints a Python traceback that ends in "KeyboardInterrupt". `Deploy` without changes prints "the container name … is already in use". Both are normal. The panel header decides, then the engine.
 - `Stop` skips containers that are no longer in the file. The panel says "Stopped" while such a container keeps running. `Take down…` and `Deploy and remove these` do remove it.
-- Known bug on `podman-compose`, for stacks with a profile: after `Pull and redeploy` on one service, the next `Deploy` recreates the containers of the whole stack, although no file changed and the page shows no "Changes".

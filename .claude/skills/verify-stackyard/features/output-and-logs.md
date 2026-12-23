@@ -185,5 +185,4 @@ $S/ui.sh $RUN open
 - The panel holds one thing at a time. Starting a job replaces open logs, and **Logs** replaces the job output.
 - Stackyard keeps only the latest job of each stack, in memory. After a server restart **Show last output** is gone.
 - **Show last output** and **Close panel** do not affect the job. Only **Cancel** does.
-- Under `podman-compose` container names use underscores: `…-demo_worker_1`.
 - `Failed … ssh: handshake failed: EOF` or a red `Cannot connect to Podman` notice is the connection to the Podman machine, not the stack. See [engines.md](engines.md).

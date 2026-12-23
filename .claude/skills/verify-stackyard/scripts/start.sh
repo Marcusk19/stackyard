@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# start.sh [--engine docker|podman|podman-compose|nerdctl] [--password PW]
+# start.sh [--engine docker|podman|nerdctl] [--password PW]
 # Builds the current tree in a scratch folder and starts it on a free port.
 . "$(dirname "$0")/lib.sh"
 ENGINE=""; PASSWORD=""

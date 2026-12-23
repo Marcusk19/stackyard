@@ -49,7 +49,11 @@ type Container struct {
 	Dir     string   `json:"-"`
 	Files   []string `json:"-"`
 	Hash    string   `json:"-"`
-	Engine  string   `json:"-"` // ID of the engine that most likely created it
+
+	// PodmanCompose is true when podman-compose made it. Compose v2 neither
+	// replaces nor removes such a container, but starts a second one beside it.
+	PodmanCompose bool `json:"-"`
+
 	imageID string
 }
 
@@ -120,10 +124,7 @@ func (e Engine) containers(ctx context.Context) ([]Container, error) {
 			State: r.State.Status, ExitCode: r.State.ExitCode, Restarts: r.RestartCount,
 			Created: r.Created, Started: r.State.StartedAt, Ports: []Port{},
 			Project: l[labelProject], Dir: l[labelDir], Hash: l[labelHash], imageID: trimID(r.Image),
-		}
-		c.Engine = e.cli
-		if l[labelPodmanCompose] != "" {
-			c.Engine = "podman-compose"
+			PodmanCompose: l[labelPodmanCompose] != "",
 		}
 		if l[labelFiles] != "" {
 			c.Files = strings.Split(l[labelFiles], ",")
