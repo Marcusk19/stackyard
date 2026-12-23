@@ -1,8 +1,7 @@
 # Runs Stackyard next to the stacks it manages.
 services:
   stackyard:
-    build: .
-    image: stackyard:latest
+    image: ghcr.io/marcusk19/stackyard:latest
     restart: unless-stopped
     init: true
     stop_grace_period: 2m  # lets a running deploy finish

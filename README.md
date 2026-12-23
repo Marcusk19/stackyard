@@ -33,15 +33,21 @@ Any user name works. The connection is plain HTTP, so put a TLS proxy in front o
 For a homelab, next to the stacks it manages:
 
 ```sh
-cp .env.example .env    # set STACKS_DIR and STACKYARD_PASSWORD
-docker compose up -d --build
+docker login ghcr.io -u YOUR_GITHUB_NAME    # the image is private
+cp .env.example .env                        # set STACKS_DIR and STACKYARD_PASSWORD
+docker compose up -d
 ```
+
+You only need [compose.yaml](compose.yaml) and [.env.example](.env.example) on the server, not the whole repository. For the login, use a classic GitHub token with only the `read:packages` scope.
+
+GitHub builds the image for amd64 and arm64 after every push to `main`, once the tests pass. A tag such as `v1.2.0` also publishes `1.2.0`. To build it yourself, run `docker build -t ghcr.io/marcusk19/stackyard:latest .`
+
 
 - **`STACKS_DIR`** is the folder that holds your stacks. It is mounted at the same path inside the container, so `./data` in a compose file still means the folder on the host. Stacks outside it cannot be managed.
 - **The Docker socket** gives Stackyard full control of the machine. Keep it on your home network or behind a TLS proxy.
 - **Podman:** set `DOCKER_SOCK` to the Podman socket. This setup has not been tested.
 - **Private registries:** mount your login with `~/.docker/config.json:/root/.docker/config.json:ro`.
-- **Updating Stackyard:** do it on the host with `git pull && docker compose up -d --build`. It refuses to stop or redeploy the stack it runs in, because that would cut off its own job.
+- **Updating Stackyard:** do it on the host with `docker compose pull && docker compose up -d`. It refuses to stop or redeploy the stack it runs in, because that would cut off its own job.
 
 `/healthz` answers without a password, for uptime checks.
 
