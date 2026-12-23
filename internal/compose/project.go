@@ -195,7 +195,7 @@ func profiles(files []string) []string {
 
 var notNameChar = regexp.MustCompile(`[^-_a-z0-9]`)
 
-// defaultName follows podman-compose, the tool that does not report its name.
+// defaultName is for tools that do not report the name they chose.
 func defaultName(dir, root string) string {
 	if name, ok := dotenv.Lookup(dir, "COMPOSE_PROJECT_NAME"); ok && name != "" {
 		return name
@@ -210,7 +210,7 @@ func (e Engine) Check(ctx context.Context, p Project, file, content string) erro
 		files[i] = "-"
 		dir := p.Dir
 		if !e.v2 {
-			dir = p.Root // podman-compose bases paths on where it runs
+			dir = p.Root // without --project-directory, paths follow where it runs
 		}
 		_, err := output(ctx, dir, []byte(content), e.args(p, files, "config")...)
 		return err
@@ -312,8 +312,8 @@ func (e Engine) Perform(ctx context.Context, p Project, m Model, a Action, servi
 	ups := a == Deploy || a == Redeploy || a == Cleanup
 	targets := m.targets(services)
 	if !e.v2 && (ups || a == Pull) {
-		// podman-compose reports success when a pull fails, and removes the old
-		// containers before it finds out. Get the images first, or stop here.
+		// These tools may report success when a pull fails, or remove the old
+		// containers before they find out. Get the images first, or stop here.
 		if err := e.pullImages(ctx, p, targets, a == Pull || a == Redeploy, w); err != nil {
 			return err
 		}
@@ -343,7 +343,7 @@ func (e Engine) Perform(ctx context.Context, p Project, m Model, a Action, servi
 		}
 	}
 	if !e.v2 && (a == Cleanup || a == Redeploy && len(services) == 0) {
-		// podman-compose counts services with an inactive profile as orphans.
+		// These tools may count services with an inactive profile as orphans.
 		return e.removeOrphans(ctx, p, m, w)
 	}
 	return nil

@@ -45,6 +45,9 @@ type stackView struct {
 }
 
 func missingEngine(id string) string {
+	if id == "podman-compose" {
+		return "Stackyard no longer supports podman-compose. Choose another engine under \"Run with\"."
+	}
 	return id + " did not answer when Stackyard started. Install or start it, then restart Stackyard."
 }
 
@@ -282,10 +285,7 @@ func (s *Server) suggestions(ctx context.Context) []suggestion {
 			continue
 		}
 		for _, c := range list {
-			sg := suggestion{Engine: c.Engine, Project: c.Project, Dir: c.Dir, Files: c.Files}
-			if _, ok := s.engine(sg.Engine); !ok {
-				sg.Engine = e.ID
-			}
+			sg := suggestion{Engine: e.ID, Project: c.Project, Dir: c.Dir, Files: c.Files}
 			same := func(o suggestion) bool { return o.Project == sg.Project && o.Dir == sg.Dir }
 			registered := func(st stack.Stack) bool {
 				p, _ := project(st)

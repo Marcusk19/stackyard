@@ -11,7 +11,7 @@ import (
 
 var (
 	v2      = Engine{ID: "docker", cli: "docker", compose: []string{"docker", "compose"}, v2: true}
-	generic = Engine{ID: "podman-compose", cli: "podman", compose: []string{"podman-compose"}}
+	generic = Engine{ID: "nerdctl", cli: "nerdctl", compose: []string{"nerdctl", "compose"}}
 	proj    = Project{Dir: "/s", Root: "/s", Files: []string{"/s/compose.yaml"}}
 )
 
@@ -36,8 +36,8 @@ func TestRedeployCommands(t *testing.T) {
 	if got := lines(t, v2, Redeploy, "web"); !slices.Equal(got, want) {
 		t.Errorf("v2: %q", got)
 	}
-	// podman-compose ignores a new image unless told to recreate.
-	want = []string{"podman-compose -f /s/compose.yaml up -d --force-recreate web"}
+	// Other tools may ignore a new image unless told to recreate.
+	want = []string{"nerdctl compose -f /s/compose.yaml up -d --force-recreate web"}
 	if got := lines(t, generic, Redeploy, "web"); !slices.Equal(got, want) {
 		t.Errorf("generic: %q", got)
 	}
@@ -71,13 +71,6 @@ func TestFullRef(t *testing.T) {
 		if got := fullRef(in); got != want {
 			t.Errorf("%s: got %s, want %s", in, got, want)
 		}
-	}
-}
-
-func TestMessageKeepsTheUsefulPartOfATraceback(t *testing.T) {
-	in := "Traceback (most recent call last):\n  File \"x.py\", line 1, in main\n    run()\nyaml.scanner.ScannerError: bad\n  in \"<stdin>\", line 3\n"
-	if got := message(in); got != "yaml.scanner.ScannerError: bad\n  in \"<stdin>\", line 3" {
-		t.Errorf("got %q", got)
 	}
 }
 

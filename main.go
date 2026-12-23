@@ -68,7 +68,7 @@ func run() error {
 		names = append(names, e.Label)
 	}
 	if len(names) == 0 {
-		names = []string{"none found. Install Docker Compose, podman-compose or nerdctl, then restart"}
+		names = []string{"none found. Install Docker Compose (Podman needs it too) or nerdctl, then restart"}
 	}
 
 	assets, err := fs.Sub(web.Dist, "dist")
