@@ -209,16 +209,6 @@ func (s *Server) streamLogs(w http.ResponseWriter, r *http.Request) error {
 	return out.send("end", nil)
 }
 
-func (s *Server) streamStackLogs(w http.ResponseWriter, r *http.Request) error {
-	_, e, p, err := s.target(r)
-	if err != nil {
-		return err
-	}
-	out := startSSE(w)
-	_ = e.StackLogs(r.Context(), p, &logWriter{out: out})
-	return out.send("end", nil)
-}
-
 // logWriter sends whole lines, so a character is never split across events.
 type logWriter struct {
 	out  *sse

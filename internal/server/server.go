@@ -71,7 +71,6 @@ func (s *Server) Handler() http.Handler {
 	handle("DELETE /api/stacks/{id}/job", s.cancelJob)
 	handle("GET /api/stacks/{id}/job/stream", s.streamJob)
 	handle("GET /api/stacks/{id}/logs/{container}", s.streamLogs)
-	handle("GET /api/stacks/{id}/logs", s.streamStackLogs)
 	handle("GET /api/suggestions", s.listSuggestions)
 	handle("GET /api/browse", s.browse)
 	handle("GET /api/events", s.streamEvents)

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { api, listen, type Container, type Job } from './api.ts'
 import { jobText } from './ui.tsx'
 
-export type ConsoleView = { kind: 'job'; id: number } | { kind: 'logs'; container: Container } | { kind: 'stack-logs' }
+export type ConsoleView = { kind: 'job'; id: number } | { kind: 'logs'; container: Container }
 
 export function Console({ stackId, view, onClose }: { stackId: string; view: ConsoleView; onClose: () => void }) {
   const [text, setText] = useState('')
@@ -10,7 +10,7 @@ export function Console({ stackId, view, onClose }: { stackId: string; view: Con
   const [ended, setEnded] = useState(false)
   const box = useRef<HTMLPreElement>(null)
   const follow = useRef(true)
-  const key = view.kind === 'job' ? `job/${view.id}` : view.kind === 'logs' ? view.container.id : 'all'
+  const key = view.kind === 'job' ? `job/${view.id}` : view.container.id
 
   useEffect(() => {
     setText(''); setJob(null); setEnded(false)
@@ -27,7 +27,7 @@ export function Console({ stackId, view, onClose }: { stackId: string; view: Con
         },
       }, reset)
     }
-    return listen(`stacks/${stackId}/logs${view.kind === 'logs' ? `/${view.container.id}` : ''}`, {
+    return listen(`stacks/${stackId}/logs/${view.container.id}`, {
       log: (d: string) => add(d),
       end: (_, close) => { setEnded(true); close() },
     }, reset)
@@ -42,7 +42,6 @@ export function Console({ stackId, view, onClose }: { stackId: string; view: Con
       <header>
         <strong role="status">
           {view.kind === 'logs' && <>Logs: {view.container.name}{ended && ' (ended)'}</>}
-          {view.kind === 'stack-logs' && <>Logs: all containers{ended && ' (ended)'}</>}
           {job && job.state === 'running' && `${words!.doing}: ${scope}`}
           {job && job.state === 'succeeded' && `${words!.done}: ${scope}`}
           {job && job.state === 'failed' && `Failed (${job.error}): ${scope}`}
@@ -54,7 +53,7 @@ export function Console({ stackId, view, onClose }: { stackId: string; view: Con
       <pre ref={box} tabIndex={0} onScroll={e => {
         const b = e.currentTarget
         follow.current = b.scrollHeight - b.scrollTop - b.clientHeight < 30
-      }}>{text || (view.kind !== 'job' ? (ended ? 'Nothing was logged.' : 'Waiting for log lines…') : 'Starting…')}</pre>
+      }}>{text || (view.kind === 'logs' ? (ended ? 'This container wrote no logs.' : 'Waiting for log lines…') : 'Starting…')}</pre>
     </section>
   )
 }

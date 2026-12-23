@@ -206,6 +206,11 @@ func fullRef(ref string) string {
 	return ref
 }
 
+// Logs streams a container's recent and new log lines to w until ctx ends.
+func (e Engine) Logs(ctx context.Context, containerID string, w io.Writer) error {
+	return Run(ctx, "", w, []string{e.cli, "logs", "-f", "--tail", "300", containerID})
+}
+
 // Events calls onEvent for each container event until ctx ends or the engine goes away.
 func (e Engine) Events(ctx context.Context, onEvent func()) error {
 	pr, pw := io.Pipe()
