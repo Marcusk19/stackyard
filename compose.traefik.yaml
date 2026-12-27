@@ -1,0 +1,18 @@
+# Optional: puts Stackyard behind a Traefik v3 you already run, for listed networks only.
+# Copy it next to compose.yaml as compose.override.yaml. Needs Docker Compose 2.24.4 or newer:
+# older versions keep the port open to your network and say nothing.
+services:
+  stackyard:
+    # Replaces the port open to your network. This one is only for an SSH tunnel.
+    ports: !override
+      - "127.0.0.1:${STACKYARD_PORT:-8420}:8420"
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.stackyard.rule: Host(`${STACKYARD_HOST:?Set STACKYARD_HOST in .env}`)
+      traefik.http.routers.stackyard.entrypoints: ${TRAEFIK_ENTRYPOINT:-web-secure}
+      traefik.http.routers.stackyard.tls: "true"
+      traefik.http.routers.stackyard.tls.certresolver: ${TRAEFIK_CERTRESOLVER:-myresolver}
+      traefik.http.routers.stackyard.middlewares: stackyard-allowlist
+      traefik.http.services.stackyard.loadbalancer.server.port: "8420"
+      # Checks the address that connects to Traefik and ignores X-Forwarded-For.
+      traefik.http.middlewares.stackyard-allowlist.ipallowlist.sourcerange: ${STACKYARD_ALLOWED_NETWORKS:?Set STACKYARD_ALLOWED_NETWORKS in .env}

@@ -51,6 +51,32 @@ GitHub builds the image for amd64 and arm64 after every push to `main`, once the
 
 `/healthz` answers without a password, for uptime checks.
 
+### Put it behind Traefik
+
+If the server already runs Traefik v3 with the Docker provider, [compose.traefik.yaml](compose.traefik.yaml) gives Stackyard an HTTPS address that only the networks you list can open. Everyone else gets a 403 from Traefik, including containers on bridge networks. It is written for a Traefik that uses host networking. It needs Docker Compose 2.24.4 or newer: older versions keep the port open to your network without a warning.
+
+1. Copy the file next to `compose.yaml` as `compose.override.yaml`. Compose reads it by itself.
+2. Set these in `.env`. Without the first two, Compose stops with an error.
+
+   ```sh
+   STACKYARD_HOST=stackyard.example.com
+   STACKYARD_ALLOWED_NETWORKS=192.168.1.0/24    # separate several with commas
+   TRAEFIK_ENTRYPOINT=web-secure                # your TLS entrypoint, this is the default
+   TRAEFIK_CERTRESOLVER=myresolver              # your certificate resolver, this is the default
+   ```
+
+3. Run `docker compose up -d`, then open `https://stackyard.example.com`.
+
+The port is now open only on the server itself. When Traefik is down, use an SSH tunnel and open http://localhost:8420:
+
+```sh
+ssh -L 8420:127.0.0.1:8420 you@your-server
+```
+
+- **Traefik must see real client addresses.** Another proxy or NAT in front of it hides them: everyone then shares one address, so the list lets in all of them or none.
+- **Tailscale** clients use `100.64.0.0/10`. Add it to let in your whole tailnet.
+- **Keep the ranges narrow.** Docker gives containers addresses from `172.16.0.0/12` and `192.168.0.0/16`, so listing either of those whole lets containers in. A container that uses host networking has the server's own address, so it gets in if the server is in a listed network.
+
 ## How it behaves
 
 - **Your files stay yours.** The form changes only the characters it needs, so comments and layout survive. Anything it cannot change safely, such as a value shared through a YAML anchor, is left to the YAML editor.
