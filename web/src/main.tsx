@@ -23,6 +23,7 @@ function App({ canLogOut }: { canLogOut: boolean }) {
   const [offline, setOffline] = useState('')
   const [adding, setAdding] = useState(false)
   const [leaving, setLeaving] = useState(false)
+  const [loggingOut, setLoggingOut] = useState(false)
   const [version, setVersion] = useState(0)
   // Unsaved edits live here, so they survive moving between stacks.
   const drafts = useRef<Record<string, Drafts>>({})
@@ -62,13 +63,14 @@ function App({ canLogOut }: { canLogOut: boolean }) {
   }
 
   const leave = async () => {
-    setLeaving(false)
+    setLeaving(false); setLoggingOut(true)
     try { await logOut() } catch (e) { setError((e as Error).message) }
+    setLoggingOut(false)
   }
 
   const stacks = data?.stacks ?? []
   return (
-    <div class="layout">
+    <div class="layout" inert={loggingOut}>
       <nav class={route ? 'side has-page' : 'side'} aria-label="Stacks">
         <div class="side-head">
           <a class="brand" href="#/">Stackyard</a>
