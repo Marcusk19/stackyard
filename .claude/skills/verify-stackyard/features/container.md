@@ -47,7 +47,8 @@ SIDE=$(api -d "{\"engine\":\"docker\",\"dir\":\"$BOX/$RUN-side\"}" localhost:$PO
 - **Deploy a neighbor.** The panel says `Deployed`:
 
 ```sh
-$S/ui.sh $RUN open; $S/ui.sh $RUN goto "http://x:pw@localhost:$PORT2/#/stack/$APP/services"
+$S/ui.sh $RUN open; $S/ui.sh $RUN goto "http://localhost:$PORT2/#/stack/$APP/services"
+$S/ui.sh $RUN login pw
 $S/ui.sh $RUN click "getByRole('button', { name: 'Deploy', exact: true })"
 $S/ui.sh $RUN wait "locator('.console header strong', { hasText: /^Deployed/ })" 60
 ```

@@ -112,15 +112,16 @@ func sleep(ctx context.Context, d time.Duration) {
 
 // sse writes server-sent events. Writes are safe from several goroutines.
 type sse struct {
-	mu sync.Mutex
-	w  http.ResponseWriter
-	rc *http.ResponseController
+	ctx context.Context
+	mu  sync.Mutex
+	w   http.ResponseWriter
+	rc  *http.ResponseController
 }
 
-func startSSE(w http.ResponseWriter) *sse {
+func startSSE(ctx context.Context, w http.ResponseWriter) *sse {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("X-Accel-Buffering", "no")
-	s := &sse{w: w, rc: http.NewResponseController(w)}
+	s := &sse{ctx: ctx, w: w, rc: http.NewResponseController(w)}
 	w.WriteHeader(http.StatusOK)
 	s.rc.Flush()
 	return s
@@ -133,6 +134,9 @@ func (s *sse) send(event string, v any) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.ctx.Err(); err != nil {
+		return err
+	}
 	if _, err := fmt.Fprintf(s.w, "event: %s\ndata: %s\n\n", event, b); err != nil {
 		return err
 	}
@@ -142,7 +146,7 @@ func (s *sse) send(event string, v any) error {
 func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) error {
 	changes, stop := s.feed.subscribe()
 	defer stop()
-	out := startSSE(w)
+	out := startSSE(r.Context(), w)
 	beat := time.NewTicker(25 * time.Second)
 	defer beat.Stop()
 	for {
@@ -166,7 +170,7 @@ func (s *Server) streamJob(w http.ResponseWriter, r *http.Request) error {
 		w.WriteHeader(http.StatusNoContent)
 		return nil
 	}
-	out := startSSE(w)
+	out := startSSE(r.Context(), w)
 	pos := 0
 	for {
 		lines, next, info, more := j.Next(pos)
@@ -204,9 +208,10 @@ func (s *Server) streamLogs(w http.ResponseWriter, r *http.Request) error {
 	if !found {
 		return httpError{http.StatusNotFound, "that container no longer exists"}
 	}
-	out := startSSE(w)
+	out := startSSE(r.Context(), w)
 	_ = e.Logs(r.Context(), id, &logWriter{out: out})
-	return out.send("end", nil)
+	_ = out.send("end", nil)
+	return nil
 }
 
 // logWriter sends whole lines, so a character is never split across events.

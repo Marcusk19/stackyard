@@ -43,6 +43,7 @@ Read-only. Prints `HEALTHY`, or says what is wrong. Run it first whenever someth
 DIR=$($S/stack.sh $RUN demo)     # writes a sample stack, prints its folder
 ID=$($S/seed.sh $RUN demo)       # the same, and registers it through the API
 $S/ui.sh $RUN open               # or: open "#/stack/$ID/configure"
+$S/ui.sh $RUN login              # only with --password: fills in the login page
 $S/ui.sh $RUN snapshot           # what is on the page, with refs
 $S/ui.sh $RUN click "getByRole('button', { name: 'Deploy', exact: true })"
 $S/ui.sh $RUN wait "locator('.console header strong', { hasText: /^Deployed/ })" 60

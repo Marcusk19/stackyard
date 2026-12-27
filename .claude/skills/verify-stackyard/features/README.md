@@ -13,7 +13,7 @@ What a user can do in Stackyard, and how to prove each still works. Start with [
 | [Job output and logs](output-and-logs.md) | the bottom panel or streaming |
 | [Engines](engines.md) | engine detection, switching, an engine that is down |
 | [Run as a container](container.md) | the Dockerfile, `compose.yaml`, self-protection |
-| [Access](access.md) | the password, listen address or request checks |
+| [Access](access.md) | the login page, sessions, the guessing limit, listen address or request checks |
 
 Each file has the same four sections. `scripts/check-map.sh` checks that and this list.
 

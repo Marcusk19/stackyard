@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # ui.sh RUN COMMAND...: playwright-cli in this run's own headless session.
 # ui.sh RUN open        opens the app
+# ui.sh RUN login [PW]  fills in the login page (default: the run's password)
 # ui.sh RUN shot NAME   saves EVIDENCE/NAME.png
 # ui.sh RUN wait LOCATOR [SECONDS]   waits until it is visible (default 15)
 # ui.sh RUN gone LOCATOR [SECONDS]   waits until it is not
@@ -24,9 +25,11 @@ case "${1:-}" in
     case "${2:-}" in getBy*|locator\(*) await_state "$2" visible 15 ;; esac ;;
 esac
 case "${1:-}" in
-  open)
-    url="$URL"; [ -z "$PASSWORD" ] || url="http://x:$PASSWORD@localhost:$PORT"
-    playwright-cli "-s=$RUN" open "$url/${2:-}" ;;
+  open) playwright-cli "-s=$RUN" open "$URL/${2:-}" ;;
+  login)
+    await_state "getByLabel('Password')" visible 15
+    playwright-cli "-s=$RUN" fill "getByLabel('Password')" "${2:-$PASSWORD}" --submit >/dev/null
+    await_state "getByLabel('Password')" hidden 15 ;;
   shot) playwright-cli "-s=$RUN" screenshot "--filename=$EVIDENCE/${2:?name}.png" ;;
   *) playwright-cli "-s=$RUN" "$@" ;;
 esac

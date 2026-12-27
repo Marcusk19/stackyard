@@ -26,7 +26,14 @@ Anyone who can open Stackyard controls your containers, and through them the mac
 STACKYARD_PASSWORD=... ./stackyard -listen 0.0.0.0:8420
 ```
 
-Any user name works. The connection is plain HTTP, so put a TLS proxy in front of it on a network you do not trust.
+The connection is plain HTTP, so put a TLS proxy in front of it on a network you do not trust. The proxy must pass on the `Host` header and set `X-Forwarded-Proto`, which Traefik does by itself.
+
+### Log in
+
+- **A login lasts 12 hours**, or until you choose **Log out** or restart Stackyard. Edits you have not saved stay on the page while you log in again. A running deploy goes on without you.
+- **Scripts** can send the password with every API request instead, with any user name: `curl -u "x:$STACKYARD_PASSWORD" http://localhost:8420/api/stacks`.
+- **Wrong passwords slow down.** After 5 in a row, Stackyard refuses every login from that address for 1 second, then 2, up to 30, even with the right password. It forgets them after a login that works, or 15 quiet minutes. Failed logins are in its log.
+- **Behind a proxy, everyone shares one limit**, because the address a proxy reports can be forged. Someone who can reach the login page can therefore delay new logins and scripts by guessing all the time. Browsers that are already logged in keep working.
 
 ## Run it as a container
 

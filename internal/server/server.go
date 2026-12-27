@@ -3,12 +3,12 @@ package server
 
 import (
 	"context"
-	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
+	"log"
 	"net"
 	"net/http"
 	"net/url"
@@ -29,7 +29,7 @@ type Server struct {
 	engines  []compose.Engine
 	jobs     *jobs.Manager
 	feed     *feed
-	password string
+	auth     *auth
 	assets   fs.FS
 	stacks   string   // where the folder picker starts
 	self     string   // ID of the container we run in, or ""
@@ -38,7 +38,7 @@ type Server struct {
 }
 
 func New(reg *stack.Registry, engines []compose.Engine, password, stacksDir string, assets fs.FS) *Server {
-	s := &Server{registry: reg, engines: engines, password: password, assets: assets, feed: newFeed(),
+	s := &Server{registry: reg, engines: engines, auth: newAuth(password, realClock, log.Printf), assets: assets, feed: newFeed(),
 		stacks: stacksDir, self: ownContainer("/proc/self/mountinfo"), boxed: inContainer()}
 	s.jobs = jobs.NewManager(s.feed.publish)
 	return s
@@ -72,16 +72,15 @@ func (s *Server) Handler() http.Handler {
 	handle("PUT /api/stacks/{id}/file", s.saveFile)
 	handle("POST /api/stacks/{id}/job", s.startJob)
 	handle("DELETE /api/stacks/{id}/job", s.cancelJob)
-	handle("GET /api/stacks/{id}/job/stream", s.streamJob)
-	handle("GET /api/stacks/{id}/logs/{container}", s.streamLogs)
+	handle("GET /api/stacks/{id}/job/stream", untilLogout(s.streamJob))
+	handle("GET /api/stacks/{id}/logs/{container}", untilLogout(s.streamLogs))
 	handle("GET /api/stacks/{id}/folders/{container}", s.containerFolders)
 	handle("GET /api/suggestions", s.listSuggestions)
 	handle("GET /api/browse", s.browse)
-	handle("GET /api/events", s.streamEvents)
-	mux.Handle("GET /", http.FileServerFS(s.assets))
+	handle("GET /api/events", untilLogout(s.streamEvents))
 	outer := http.NewServeMux()
 	outer.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, "ok\n") })
-	outer.Handle("/", s.guard(mux))
+	outer.Handle("/", s.guard(s.routes(mux, http.FileServerFS(s.assets))))
 	return outer
 }
 
@@ -137,17 +136,13 @@ func (s *Server) guard(next http.Handler) http.Handler {
 		h.Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 		h.Set("Cache-Control", "no-cache")
 
-		if s.password == "" {
+		if s.auth == nil {
 			// Without a password, a DNS name that resolves to this machine
 			// would let any web page in.
 			if !IsLoopback(hostname(r.Host)) {
 				writeError(w, httpError{http.StatusForbidden, "Open Stackyard at localhost, or set a password to use another address."})
 				return
 			}
-		} else if _, pw, _ := r.BasicAuth(); subtle.ConstantTimeCompare([]byte(pw), []byte(s.password)) != 1 {
-			h.Set("WWW-Authenticate", `Basic realm="Stackyard", charset="UTF-8"`)
-			writeError(w, httpError{http.StatusUnauthorized, "Wrong or missing password."})
-			return
 		}
 		if !sameOrigin(r) {
 			writeError(w, httpError{http.StatusForbidden, "Requests from other sites are not allowed."})
