@@ -3,14 +3,14 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import type { Container, Stack, Status } from './api.ts'
 
 export const statusText: Record<Status, string> = {
-  running: 'Running', partial: 'Partly running', stopped: 'Stopped', down: 'Not deployed', invalid: 'Config error', clash: 'Name in use', unknown: 'Engine unreachable',
+  running: 'Running', partial: 'Partly running', stopped: 'Stopped', down: 'Not deployed', invalid: 'Config error', outside: 'Not allowed', clash: 'Name in use', unknown: 'Engine unreachable',
 }
 
 export function Badge({ tone, children, title }: { tone: string; children: ComponentChildren; title?: string }) {
   return <span class={`badge ${tone}`} title={title}>{children}</span>
 }
 
-const tones: Record<Status, string> = { running: 'good', partial: 'warn', stopped: 'idle', down: 'idle', invalid: 'bad', clash: 'bad', unknown: 'bad' }
+const tones: Record<Status, string> = { running: 'good', partial: 'warn', stopped: 'idle', down: 'idle', invalid: 'bad', outside: 'bad', clash: 'bad', unknown: 'bad' }
 
 export function StackStatus({ stack }: { stack: Stack }) {
   if (stack.job?.state === 'running') return <Badge tone="busy">{jobText[stack.job.action].doing}</Badge>

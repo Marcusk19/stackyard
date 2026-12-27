@@ -12,6 +12,7 @@ Add stack puts a folder that holds a compose file on the dashboard, and Remove f
 - `add-suggestion` offers stacks that already have containers, under "Already on this machine".
 - `add-pinned` keeps the project name and file names of a suggestion that was started with `-p` or `-f`.
 - `add-duplicate` refuses a folder that is already on the dashboard.
+- `add-limit` refuses anything outside the `-stacks` folder, and does not suggest it. A saved stack that reaches outside says "Not allowed" and can only be removed.
 - `remove` forgets a stack. Its files and containers stay.
 
 ## How to get to it (user POV)
@@ -169,6 +170,50 @@ $S/ui.sh $RUN click "getByRole('navigation').getByRole('button', { name: 'Add st
 $S/ui.sh $RUN wait "getByRole('listitem').filter({ hasText: '$RUN-found' })"
 $S/ui.sh $RUN press Escape
 $S/ui.sh $RUN gone "getByRole('dialog')"
+$S/stop.sh $RUN
+```
+
+- **Stay in the stacks folder.** This needs a run with `--limit`. The dialog starts in the stacks folder. A running stack in `stacks-old` next to it is not suggested, and adding it by path says "is outside the stacks folder". A normal stack is added as usual.
+
+```sh
+RUN=$($S/start.sh --engine docker --limit)
+DIR=$($S/stack.sh $RUN demo); WORK="${DIR%/stacks/*}"
+OUT="$WORK/stacks-old/$RUN-out"; mkdir -p "$OUT"; cp "$DIR/compose.yaml" "$OUT/"
+docker compose --project-directory "$OUT" up -d worker
+$S/ui.sh $RUN open
+$S/ui.sh $RUN click "getByRole('main').getByRole('button', { name: 'Add stack' })"
+$S/ui.sh $RUN wait "getByRole('button', { name: 'demo', exact: true })"
+curl -s "$(sed -n 's/^URL=//p' "$WORK/instance.env")/api/suggestions" | jq -c "map(select(.project == \"$RUN-out\"))"    # []
+$S/ui.sh $RUN gone "getByRole('listitem').filter({ hasText: '$RUN-out' })"
+$S/ui.sh $RUN fill "getByLabel('Folder path')" "$OUT"
+$S/ui.sh $RUN click "getByRole('button', { name: 'Add this folder' })"
+$S/ui.sh $RUN wait "getByRole('dialog').getByText('$OUT is outside the stacks folder $WORK/stacks')"
+$S/ui.sh $RUN shot refused-add
+$S/ui.sh $RUN fill "getByLabel('Folder path')" "$DIR"
+$S/ui.sh $RUN click "getByRole('button', { name: 'Add this folder' })"
+$S/ui.sh $RUN wait "getByRole('heading', { name: '$RUN-demo', level: 1 })"
+```
+
+- **A saved stack that reaches outside.** Point `.env` at a file outside after the stack was added. The page says "Not allowed" with the path, shows no file text and disables `Deploy`. Other stacks still work. `Remove from dashboard…` works, and the files stay.
+
+```sh
+OK=$($S/seed.sh $RUN fine)
+mv "$OUT/compose.yaml" "$OUT/secret.txt"; ln -s "$OUT/secret.txt" "$DIR/.env"
+$S/ui.sh $RUN reload
+$S/ui.sh $RUN wait "getByRole('main').getByText('Not allowed', { exact: true })"
+$S/ui.sh $RUN wait "getByRole('alert').getByText('leads to $OUT/secret.txt, which is outside the stacks folder')"
+$S/ui.sh $RUN wait "locator('button:disabled', { hasText: /^Deploy$/ })"
+$S/ui.sh $RUN shot refused-saved
+$S/ui.sh $RUN click "getByRole('link', { name: 'Stackyard' })"
+$S/ui.sh $RUN wait "getByRole('row').filter({ hasText: '$RUN-demo' }).getByText('Not allowed')"
+$S/ui.sh $RUN wait "getByRole('row').filter({ hasText: '$RUN-fine' }).getByText('Not deployed', { exact: true })"
+$S/ui.sh $RUN shot refused-overview
+$S/ui.sh $RUN click "getByRole('navigation').getByRole('link', { name: '$RUN-demo' })"
+$S/ui.sh $RUN click "getByRole('button', { name: 'More' })"
+$S/ui.sh $RUN click "getByRole('button', { name: 'Remove from dashboard…' })"
+$S/ui.sh $RUN click "getByRole('dialog').getByRole('button', { name: 'Remove', exact: true })"
+$S/ui.sh $RUN gone "getByRole('link', { name: '$RUN-demo' })"
+ls "$DIR" "$OUT"
 $S/stop.sh $RUN
 ```
 

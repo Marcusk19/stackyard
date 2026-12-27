@@ -38,6 +38,7 @@ type Server struct {
 }
 
 func New(reg *stack.Registry, engines []compose.Engine, password, stacksDir string, assets fs.FS) *Server {
+	reg.Limit(stacksDir)
 	s := &Server{registry: reg, engines: engines, password: password, assets: assets, feed: newFeed(),
 		stacks: stacksDir, self: ownContainer("/proc/self/mountinfo"), boxed: inContainer()}
 	s.jobs = jobs.NewManager(s.feed.publish)
@@ -106,7 +107,7 @@ func writeError(w http.ResponseWriter, err error) {
 		code = http.StatusNotFound
 	case errors.Is(err, stack.ErrConflict), errors.Is(err, stack.ErrExists), errors.Is(err, stack.ErrNotText), errors.Is(err, jobs.ErrBusy):
 		code = http.StatusConflict
-	case errors.Is(err, os.ErrPermission):
+	case errors.Is(err, os.ErrPermission), errors.Is(err, stack.ErrOutside):
 		code = http.StatusForbidden
 	}
 	writeJSON(w, code, map[string]string{"error": err.Error()})
@@ -227,7 +228,7 @@ func (s *Server) addStack(w http.ResponseWriter, r *http.Request) error {
 	if !ok {
 		return bad("%q is not an installed engine", in.Engine)
 	}
-	st := stack.Stack{Engine: in.Engine, Dir: in.Dir, Files: in.Files}
+	st := s.registry.Bound(stack.Stack{Engine: in.Engine, Dir: in.Dir, Files: in.Files})
 	if in.Dir == "~" || strings.HasPrefix(in.Dir, "~/") {
 		if home, err := os.UserHomeDir(); err == nil {
 			st.Dir = filepath.Join(home, in.Dir[1:])
@@ -235,8 +236,8 @@ func (s *Server) addStack(w http.ResponseWriter, r *http.Request) error {
 	}
 	// Only pin what the tool would not work out by itself, so an override
 	// file added later is still picked up.
-	auto, _ := (stack.Stack{Dir: st.Dir}).ComposeFiles()
-	if given, _ := st.ComposeFiles(); slices.Equal(given, auto) {
+	auto, _ := s.registry.Bound(stack.Stack{Dir: st.Dir}).ComposeFiles()
+	if given, err := st.ComposeFiles(); err == nil && slices.Equal(given, auto) {
 		st.Files = nil
 	}
 	if in.Project != "" {
