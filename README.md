@@ -34,7 +34,7 @@ The connection is plain HTTP, so put a TLS proxy in front of it on a network you
 - **Scripts** can send the password with every API request instead, with any user name: `curl -u "x:$STACKYARD_PASSWORD" http://localhost:8420/api/stacks`.
 - **Browsers must use the login page.** Stackyard ignores a password sent that way by a request with a `Sec-Fetch-Site` header or a User-Agent that starts with `Mozilla/`, so one a browser remembers from an old version's prompt cannot outlast **Log out**. This only tells browsers from scripts: it does not stop attackers, who still need the password.
 - **Wrong passwords slow down.** After 5 in a row, Stackyard refuses every login from that address for 1 second, then 2, up to 30, even with the right password. It forgets them after a login that works, or 15 quiet minutes. Failed logins are in its log.
-- **Behind a proxy, everyone shares one limit**, because the address a proxy reports can be forged. Someone who can reach the login page can therefore delay new logins and scripts by guessing all the time. Browsers that are already logged in keep working.
+- **Behind a proxy, everyone shares one limit**, because the address a proxy reports can be forged. Someone who can reach the login page can therefore delay new logins and scripts by guessing all the time. Browsers that are already logged in keep working. Once 1,024 addresses have recent wrong guesses, new ones share one limit too, which keeps memory bounded.
 
 ## Run it as a container
 
