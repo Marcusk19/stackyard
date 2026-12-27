@@ -18,7 +18,7 @@ test('a session that ends is told apart from logging out, so edits can stay', as
   assert.equal(await s.check(), 'loggedIn')
   assert.equal(await s.check(), 'expired')
   assert.equal(await s.check(), 'expired')
-  s.leave()
+  await s.leave()
   assert.equal(s.access, 'loggedOut')
   assert.equal(await s.check(), 'loggedOut')
 })
@@ -42,13 +42,21 @@ test('a refusal from before the login does not undo the login', async () => {
 })
 
 test('an answer that was on its way during logout does not log back in', async () => {
-  let answer = (_: SessionState) => {}
-  const s = new Session(() => new Promise(r => { answer = r }))
-  const first = s.check(); answer(IN); await first
+  const answers: ((state: SessionState) => void)[] = []
+  const s = new Session(() => new Promise(r => { answers.push(r) }))
+  const first = s.check(); answers[0](IN); await first
   const late = s.check()
-  s.leave()
-  answer(IN)
+  const leaving = s.leave()
+  answers[2](OUT); await leaving
+  answers[1](IN)
   assert.equal(await late, 'loggedOut')
+})
+
+test('logging out of a server that no longer has a password leaves the page open', async () => {
+  const s = answering(IN, { password: false, active: true })
+  await s.check()
+  await s.leave()
+  assert.equal(s.access, 'open')
 })
 
 test('waiting for a login ends once, when it happens', async () => {
@@ -56,7 +64,7 @@ test('waiting for a login ends once, when it happens', async () => {
   await s.check()
   let resumed = 0
   const waiting = s.untilLoggedIn().then(() => { resumed++ })
-  s.leave()
+  await s.leave()
   await new Promise(r => setTimeout(r))
   assert.equal(resumed, 0)
   await s.check()

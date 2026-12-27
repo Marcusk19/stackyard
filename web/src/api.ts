@@ -75,7 +75,7 @@ export async function logIn(password: string) {
 
 export async function logOut() {
   await sendSession('DELETE')
-  session.leave()
+  await session.leave()
 }
 
 /** location.origin leaves out a password in the address, which fetch would reject. */

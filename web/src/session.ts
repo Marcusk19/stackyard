@@ -37,7 +37,10 @@ export class Session {
 
   refused(changesWhenSent: number) { if (changesWhenSent === this.changes) this.#lose() }
 
-  leave() { this.#become('loggedOut') }
+  async leave() {
+    const { password } = await this.#ask().catch(() => ({ password: true }))
+    this.#become(password ? 'loggedOut' : 'open')
+  }
 
   async untilLoggedIn(): Promise<void> {
     if (!mustLogIn(this.access)) return

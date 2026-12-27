@@ -94,6 +94,16 @@ test('streams stop when the session ends and come back after the login', async (
   assert.equal(FakeSource.open.length, 0)
 })
 
+test('logging out follows the server on whether a password is needed', async () => {
+  server.password = false
+  await logOut()
+  assert.equal(session.access, 'open')
+  server.password = true
+  await session.check()
+  await logOut()
+  assert.equal(session.access, 'loggedOut')
+})
+
 test('streams survive a proxy that answers for a stopped server', async () => {
   mock.timers.enable({ apis: ['setTimeout'] })
   try {
