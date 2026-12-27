@@ -3,7 +3,7 @@ import { render } from 'preact'
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
 import { AddStack } from './add.tsx'
 import { api, listen, logOut, session, type Action, type Engine, type Stack } from './api.ts'
-import { dirty, type Drafts } from './drafts.ts'
+import { anyUnsaved, type Drafts } from './drafts.ts'
 import { Login } from './login.tsx'
 import { useReload } from './reload.ts'
 import { mustLogIn } from './session.ts'
@@ -26,7 +26,7 @@ function App({ canLogOut }: { canLogOut: boolean }) {
   const [version, setVersion] = useState(0)
   // Unsaved edits live here, so they survive moving between stacks.
   const drafts = useRef<Record<string, Drafts>>({})
-  const unsaved = () => Object.values(drafts.current).some(d => Object.values(d).some(dirty))
+  const unsaved = () => anyUnsaved(drafts.current)
 
   // Shown by the stack page even when it finished before the page loaded.
   const startedJob = useRef(0)

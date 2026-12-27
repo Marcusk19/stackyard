@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useId, useRef, useState } from 'preact/hooks'
 import { api, ApiError, type Folder } from './api.ts'
+import { holdUnsaved } from './drafts.ts'
 import { containerProblem, escape, fromFolder, hostProblem, inside, isPath, storageName, tidy, toFolder, unescape, up } from './volumes.ts'
 
 /** What the folder lists need to know about the stack. `running` is the ID of a running container, or "". */
@@ -36,6 +37,8 @@ export function NewVolume({ where, storage, taken, onAdd, onClose }: {
   const [readOnly, setReadOnly] = useState(false)
   const [told, setTold] = useState(false)
   const [refused, setRefused] = useState('')
+  const filled = !!(text.host || text.container)
+  useEffect(() => filled ? holdUnsaved() : undefined, [filled])
 
   const known = made.storage && !storage.includes(made.storage) ? [...storage, made.storage] : storage
   const hidden = !inside(dir.host, where.visible)

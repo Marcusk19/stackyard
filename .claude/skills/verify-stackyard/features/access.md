@@ -100,7 +100,7 @@ code() { curl -s -o /dev/null --max-time 10 -w '%{http_code}\n' "$@"; }
   podman start $RUN-demo-web-1
   ```
 
-- **Log out.** With unsaved edits it asks first, and **Cancel** keeps them. A copy of the cookie prints `200` before and `401` after.
+- **Log out.** With unsaved edits it asks first, and **Cancel** keeps them. A new volume that is filled in but not added yet counts as an unsaved edit, here and when leaving the page. A copy of the cookie prints `200` before and `401` after.
 
   ```sh
   COOKIE=$($S/ui.sh $RUN cookie-list | grep -o 'stackyard=[^ ]*'); code -b "$COOKIE" "$URL/api/stacks"
