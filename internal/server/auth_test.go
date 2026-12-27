@@ -263,6 +263,25 @@ func TestScriptsUseBasicAuth(t *testing.T) {
 	}
 }
 
+func TestBrowsersMustUseTheLoginPage(t *testing.T) {
+	a := newAuthTest(t, "pw")
+	for name, browser := range map[string]change{
+		"fetch metadata":            header("Sec-Fetch-Site", "same-origin"),
+		"plain http to the network": header("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) Chrome/141.0.0.0 Safari/537.36"),
+	} {
+		for range 2 * freeGuesses {
+			a.want(name+", remembered password", a.do("GET", "/api/stacks", "", basic("pw"), browser), 401)
+			a.want(name+", old password", a.do("GET", "/api/stacks", "", basic("wrong"), browser), 401)
+		}
+		a.want(name+", with a session", a.do("GET", "/api/stacks", "", basic("wrong"), browser, with(a.cookie())), 200)
+	}
+	a.want("curl", a.do("GET", "/api/stacks", "", basic("pw"), header("User-Agent", "curl/8.11.1")), 200)
+	a.want("node", a.do("GET", "/api/stacks", "", basic("pw"), header("User-Agent", "node"), header("Sec-Fetch-Mode", "cors")), 200)
+	if len(a.log) != 0 {
+		t.Errorf("logged %q", a.log)
+	}
+}
+
 func TestOtherSitesCannotLogInOrOut(t *testing.T) {
 	a := newAuthTest(t, "pw")
 	c := a.cookie()

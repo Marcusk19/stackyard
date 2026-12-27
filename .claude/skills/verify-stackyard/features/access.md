@@ -47,11 +47,13 @@ code() { curl -s -o /dev/null --max-time 10 -w '%{http_code}\n' "$@"; }
   code -u s3cret: "$URL/api/stacks"
   ```
 
-- **Right password in a script.** Any user name prints `200`.
+- **Right password in a script.** Any user name prints `200`. The same request as a browser sends it prints `401`, and the log stays empty, because browsers must log in on the page.
 
   ```sh
   code -u x:s3cret "$URL/api/stacks"
   code -u anyone:s3cret "$URL/api/stacks"
+  code -u x:s3cret -H 'Sec-Fetch-Site: same-origin' "$URL/api/stacks"
+  code -u x:s3cret -A 'Mozilla/5.0 (X11; Linux x86_64)' "$URL/api/stacks"
   ```
 
 - **Log in.** The password box has the focus. A wrong password says `Wrong password.` After the right one, deploy and read live logs, which covers normal requests and streams.

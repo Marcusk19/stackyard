@@ -8,6 +8,7 @@ import (
 	"math"
 	"net/http"
 	"strconv"
+	"strings"
 )
 
 const maxLoginBody = 64 << 10
@@ -65,7 +66,7 @@ func (s *Server) needLogin(next http.Handler) http.Handler {
 			return
 		}
 		_, password, given := r.BasicAuth()
-		if !given {
+		if !given || fromBrowser(r) {
 			writeError(w, httpError{http.StatusUnauthorized, "Wrong or missing password."})
 			return
 		}
@@ -75,6 +76,11 @@ func (s *Server) needLogin(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// Browsers send no Sec-Fetch headers over plain HTTP to a network address.
+func fromBrowser(r *http.Request) bool {
+	return r.Header.Get("Sec-Fetch-Site") != "" || strings.HasPrefix(r.UserAgent(), "Mozilla/")
 }
 
 func (a *auth) check(w http.ResponseWriter, r *http.Request, password string) error {
