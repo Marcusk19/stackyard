@@ -18,6 +18,7 @@ import (
 	"testing"
 	"testing/fstest"
 	"time"
+	"unsafe"
 
 	"github.com/Marcusk19/stackyard/internal/compose"
 	"github.com/Marcusk19/stackyard/internal/jobs"
@@ -41,18 +42,10 @@ func (c *fakeClock) now() time.Time {
 	return c.time
 }
 
-func (c *fakeClock) after(d time.Duration, f func()) func() bool {
+func (c *fakeClock) after(d time.Duration, f func()) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	timer := &fakeTimer{c.time.Add(d), f}
-	c.timers[timer] = true
-	return func() bool {
-		c.mu.Lock()
-		defer c.mu.Unlock()
-		waiting := c.timers[timer]
-		delete(c.timers, timer)
-		return waiting
-	}
+	c.timers[&fakeTimer{c.time.Add(d), f}] = true
 }
 
 func (c *fakeClock) advance(d time.Duration) {
@@ -68,6 +61,18 @@ func (c *fakeClock) advance(d time.Duration) {
 	c.mu.Unlock()
 	for _, f := range due {
 		f()
+	}
+}
+
+// moveWall moves only the wall clock, as a machine that sleeps or a clock that is set does. Timers and the monotonic clock stay.
+func (c *fakeClock) moveWall(t *testing.T, by time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	before := c.time
+	// A time.Time with a monotonic reading keeps its wall seconds from bit 30 of its first word.
+	*(*uint64)(unsafe.Pointer(&c.time)) += uint64(int64(by/time.Second)) << 30
+	if c.time.Sub(before) != 0 || c.time.Round(0).Sub(before.Round(0)) != by {
+		t.Fatal("cannot move the wall clock alone, because time.Time changed")
 	}
 }
 
@@ -216,6 +221,21 @@ func TestSessionsExpireHoweverBusyTheyAre(t *testing.T) {
 	if n := len(a.srv.auth.sessions.byHash); n != 0 {
 		t.Errorf("%d expired sessions kept", n)
 	}
+}
+
+func TestSessionsEndWhenEitherClockSays12Hours(t *testing.T) {
+	a := newAuthTest(t, "pw")
+	a.clock.time = time.Now()
+	slept := a.cookie()
+	a.clock.moveWall(t, 13*time.Hour)
+	a.want("after the machine slept for 13 hours", a.do("GET", "/api/stacks", "", with(slept)), 401)
+
+	setBack := a.cookie()
+	a.clock.moveWall(t, -time.Hour)
+	a.clock.advance(sessionLife - time.Second)
+	a.want("just before, with the clock set back", a.do("GET", "/api/stacks", "", with(setBack)), 200)
+	a.clock.advance(time.Second)
+	a.want("12 hours later, with the clock set back", a.do("GET", "/api/stacks", "", with(setBack)), 401)
 }
 
 func TestLogoutEndsOnlyThatSession(t *testing.T) {
@@ -512,9 +532,14 @@ func TestStreamsEndWithTheirSession(t *testing.T) {
 	for name, stop := range map[string]func(*authTest, *http.Cookie){
 		"logout": func(a *authTest, c *http.Cookie) { a.do("DELETE", "/api/session", "", with(c)) },
 		"expiry": func(a *authTest, _ *http.Cookie) { a.clock.advance(sessionLife) },
+		"expiry while the machine slept": func(a *authTest, _ *http.Cookie) {
+			a.clock.moveWall(a.T, 13*time.Hour)
+			a.clock.advance(time.Minute)
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			a := newAuthTest(t, "pw")
+			a.clock.time = time.Now()
 			a.srv.engines = compose.Detect(t.Context())
 			st, err := a.srv.registry.Add(stack.Stack{Engine: "docker", Dir: dir})
 			if err != nil {

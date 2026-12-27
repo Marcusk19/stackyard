@@ -177,3 +177,4 @@ code() { curl -s -o /dev/null --max-time 10 -w '%{http_code}\n' "$@"; }
 - `seed.sh` and `doctor.sh` send the password for you, so they fail while this machine has to wait after wrong passwords. All local addresses count as one.
 - `open` and `goto` leave you at the login page of a server with a password. Run `ui.sh $RUN login` once per browser.
 - Browsers share cookies between all ports of `localhost`. Two servers with a password in one browser log each other out.
+- A session ends when 12 hours have passed by the wall clock or by the time the machine was awake, whichever comes first. Setting the clock back does not extend it. After the machine wakes, requests are refused at once and live streams end within a minute.

@@ -13,6 +13,7 @@ import (
 
 const (
 	sessionLife = 12 * time.Hour
+	checkEvery  = time.Minute
 	maxSessions = 100
 
 	plainCookie  = "stackyard"
@@ -22,9 +23,14 @@ const (
 type tokenHash [sha256.Size]byte
 
 type session struct {
-	expires time.Time
+	started time.Time
 	ended   context.Context
 	end     func()
+}
+
+// The monotonic clock stops while the machine sleeps, and the wall clock can be set back.
+func (s session) left(now time.Time) time.Duration {
+	return sessionLife - max(now.Sub(s.started), now.Round(0).Sub(s.started.Round(0)))
 }
 
 type sessions struct {
@@ -50,22 +56,35 @@ func (s *sessions) start() (token string) {
 	if len(s.byHash) >= maxSessions {
 		s.endOldest()
 	}
-	ended, cancel := context.WithCancel(context.Background())
-	stopTimer := s.clock.after(sessionLife, func() { s.end(hash) })
-	s.byHash[hash] = session{
-		expires: s.clock.now().Add(sessionLife),
-		ended:   ended,
-		end:     func() { stopTimer(); cancel() },
-	}
+	ended, end := context.WithCancel(context.Background())
+	s.byHash[hash] = session{started: s.clock.now(), ended: ended, end: end}
+	s.endWhenOver(hash, checkEvery)
 	return token
+}
+
+func (s *sessions) endWhenOver(hash tokenHash, wait time.Duration) {
+	s.clock.after(wait, func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		found, ok := s.byHash[hash]
+		if !ok {
+			return
+		}
+		if left := found.left(s.clock.now()); left > 0 {
+			s.endWhenOver(hash, min(left, checkEvery))
+			return
+		}
+		found.end()
+		delete(s.byHash, hash)
+	})
 }
 
 func (s *sessions) endOldest() {
 	var oldest tokenHash
-	var expires time.Time
+	var started time.Time
 	for hash, each := range s.byHash {
-		if expires.IsZero() || each.expires.Before(expires) {
-			oldest, expires = hash, each.expires
+		if started.IsZero() || each.started.Before(started) {
+			oldest, started = hash, each.started
 		}
 	}
 	s.byHash[oldest].end()
@@ -91,7 +110,7 @@ func (s *sessions) of(r *http.Request) (session, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, c := range r.CookiesNamed(cookieName(r)) {
-		if found, ok := s.byHash[hashToken(c.Value)]; ok && s.clock.now().Before(found.expires) {
+		if found, ok := s.byHash[hashToken(c.Value)]; ok && found.left(s.clock.now()) > 0 {
 			return found, true
 		}
 	}
