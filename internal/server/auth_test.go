@@ -64,7 +64,6 @@ func (c *fakeClock) advance(d time.Duration) {
 	}
 }
 
-// moveWall moves only the wall clock, as a machine that sleeps or a clock that is set does. Timers and the monotonic clock stay.
 func (c *fakeClock) moveWall(t *testing.T, by time.Duration) {
 	c.mu.Lock()
 	defer c.mu.Unlock()

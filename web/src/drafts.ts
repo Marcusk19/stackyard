@@ -14,7 +14,6 @@ export const dirty = (d: Draft) => d.text !== d.base
 
 const elsewhere = new Set<object>()
 
-/** Counts text typed outside the drafts, such as a new volume not added yet, as unsaved until the returned function runs. */
 export function holdUnsaved(): () => void {
   const mark = {}
   elsewhere.add(mark)
