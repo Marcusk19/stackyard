@@ -40,7 +40,6 @@ Then choose a password and start it:
 
 ```sh
 echo "STACKYARD_PASSWORD=$(openssl rand -hex 24)" > .env
-docker login ghcr.io    # the image is private: use a classic GitHub token with read:packages
 docker compose up -d
 ```
 
