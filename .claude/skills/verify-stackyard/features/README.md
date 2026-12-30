@@ -10,6 +10,7 @@ What a user can do in Stackyard, and how to prove each still works. Start with [
 | [Edit a service in the form](edit-service-form.md) | the form or `yamledit.ts` |
 | [Edit files and save](edit-files-and-save.md) | the editor, `.env`, saving, conflicts, drafts |
 | [Pull and redeploy](pull-and-redeploy.md) | image pulls, redeploys, anything in `internal/compose` |
+| [Image updates](image-updates.md) | `internal/registry`, "Update available", "Check for updates" |
 | [Run actions](run-actions.md) | deploy, restart, stop, take down, cancel, profiles, jobs |
 | [Job output and logs](output-and-logs.md) | the bottom panel or streaming |
 | [Images](images.md) | the Images page or how disk use is measured |

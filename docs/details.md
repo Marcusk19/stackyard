@@ -77,6 +77,8 @@ ssh -L 8420:127.0.0.1:8420 you@your-server
 - **Saving checks first.** The compose tool validates the text, and a file that changed on disk is never overwritten without asking.
 - **"Changes" means a deploy would do something.** Compose v2 tells Stackyard exactly which services changed. Other tools cannot, so Stackyard says "Files edited" when a file is newer than the container. After a change that matters to no container, such as a comment, that note stays until you pull and redeploy.
 - **Pull and redeploy** is `pull`, then `up -d --remove-orphans`. It stops if a pull fails, so a bad tag never takes down what is running. For a single service it leaves orphans alone.
+- **"Update available"** means the registry has a newer image under the service's tag than this machine, so pull and redeploy. Stackyard asks when you open a stack, at most every 6 hours (15 minutes after a failure), or when you choose **More**, then **Check for updates**. It compares digests and downloads nothing. It does not check images that are built, pinned to a digest or not deployed yet, or that `pull_policy` keeps from being pulled. Under the services it says what it could not check, and why.
+- **Registry logins** for that check come from `~/.docker/config.json`. It cannot read a login that a credential helper keeps. When Stackyard runs in a container, it cannot reach a registry on the host's `localhost`.
 - **Deploy** is `up -d`. It lists containers the file no longer mentions, but keeps them.
 - **Logs** stream live. Click a container to see its own.
 - **Traefik labels** show on the container that has them: its host names as links, and the rest under **Traefik**. A link uses HTTPS when the router's labels turn on TLS, and HTTP otherwise. Stackyard reads only the labels, not Traefik itself, so it cannot see defaults or routes set elsewhere. It names middlewares but does not show what is in them.
@@ -96,6 +98,7 @@ Stackyard does not support the separate `podman-compose` tool. Run `podman-compo
 |---|---|
 | `internal/stack` | Which folders are stacks, where they may be, and reading and writing their files |
 | `internal/compose` | Command lines for each engine. The only place engines differ |
+| `internal/registry` | Asking registries which image a tag points at now |
 | `internal/jobs` | Background runs, one at a time per stack |
 | `internal/server` | HTTP API, live updates and access rules |
 | `web/src/yamledit.ts` | Form edits as text changes |
