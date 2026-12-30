@@ -180,7 +180,10 @@ legend + * { clear: both; }
 .options { display: flex; flex-wrap: wrap; gap: 0 14px; align-items: center; margin-top: 3px; font-size: 12px; color: var(--muted); }
 
 .vol.open { scroll-margin: 12px 0 64px; }
-.stack-page:has(.console) .vol.open { scroll-margin-bottom: 352px; }
+.stack-page { --console: 288px; }
+.stack-page:has(.progress) { --console: 357px; }
+.stack-page:has(.console pre[hidden]) { --console: 116px; }
+.stack-page:has(.console) .vol.open { scroll-margin-bottom: calc(var(--console) + 64px); }
 .vol.open .box { border-color: var(--muted); border-bottom: 0; border-radius: 6px 6px 0 0; }
 .vol.open .half, .vol.open .x { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 .vol.open .half.container { border-left-color: var(--muted); }
@@ -243,11 +246,27 @@ legend + * { clear: both; }
 .lint { padding: 8px 12px; background: var(--bad-bg); max-height: 130px; overflow: auto; }
 .savebar { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; gap: 8px; padding: 10px 0; background: var(--bg); border-top: 1px solid var(--line); flex-wrap: wrap; }
 
-.stack-page:has(.console) .savebar { bottom: 288px; }
+.stack-page:has(.console) .savebar { bottom: var(--console); }
 .console { position: sticky; bottom: 0; z-index: 10; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-top: auto; box-shadow: 0 -4px 20px rgb(0 0 0 / .1); }
 .console header { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; border-bottom: 1px solid var(--line); }
 .console header strong { flex: 1; overflow-wrap: anywhere; }
 .console pre { height: 240px; overflow: auto; padding: 10px 12px; }
+.progress { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px 12px; padding: 8px 8px 12px 12px; }
+.progress:has(+ pre:not([hidden])) { border-bottom: 1px solid var(--line); }
+.bar { grid-column: 1 / -1; margin-right: 4px; height: 8px; border-radius: 4px; background: var(--raised); overflow: hidden; }
+.bar div { height: 100%; border-radius: 4px; background: var(--accent); transition: width .3s; }
+.succeeded .bar div { background: var(--good); }
+.failed .bar div { background: var(--bad); }
+.canceled .bar div { background: var(--muted); }
+/* The shine says that work goes on while the width stands still. */
+.running .bar div { background: linear-gradient(90deg, transparent 40%, rgb(255 255 255 / .35) 50%, transparent 60%) 0 0 / 300% 100% var(--accent); animation: shine 1.8s linear infinite; }
+.running .bar:not([aria-valuenow]) div { width: 30%; animation: slide 1.6s ease-in-out infinite alternate; }
+@keyframes shine { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes slide { to { transform: translateX(234%); } }
+@media (prefers-reduced-motion: reduce) {
+  .bar div, .running .bar div { animation: none; transition: none; }
+  .running .bar:not([aria-valuenow]) div { width: 100%; opacity: .4; animation: none; }
+}
 
 dialog { width: min(620px, calc(100vw - 24px)); max-height: 86vh; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); }
 dialog::backdrop { background: rgb(10 14 22 / .5); }

@@ -20,8 +20,10 @@ export interface Service {
   update: { state: '' | 'current' | 'available' | 'unknown'; reason?: string; checked?: string } | null
 }
 export type JobState = 'running' | 'succeeded' | 'failed' | 'canceled'
+/** How far a pull or redeploy got: images done, and a percentage once there is something to measure. */
+export interface Progress { phase: 'pull' | 'update'; done: number; total: number; percent?: number }
 export interface Job {
-  id: number; action: Action; services: string[] | null; state: JobState; error?: string; started: string; finished?: string
+  id: number; action: Action; services: string[] | null; state: JobState; error?: string; started: string; finished?: string; progress?: Progress
 }
 export type Status = 'running' | 'partial' | 'stopped' | 'down' | 'invalid' | 'outside' | 'clash' | 'unknown'
 export interface Stack {

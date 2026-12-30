@@ -150,7 +150,7 @@ export function StackPage({ id, tab, engines, version, startedJob, onChanged, dr
           <button disabled={busy} onClick={() => run('restart')}>Restart</button>
           <button disabled={busy} onClick={() => run('stop')}>Stop</button>
           <button disabled={busy} onClick={() => setConfirm('down')}>Take down…</button>
-          {stack.job && <button onClick={() => setView({ kind: 'job', id: stack.job!.id })}>Show last output</button>}
+          {stack.job && <button onClick={() => setView({ kind: 'job', id: stack.job!.id, log: true })}>Show last output</button>}
           <button onClick={() => setConfirm('remove')}>Remove from dashboard…</button>
         </Menu>
       </header>
