@@ -16,6 +16,8 @@ export interface Traefik {
 export interface Service {
   name: string; image: string; build: boolean; profiles: string[] | null
   containers: Container[]; drift: '' | 'config' | 'file'; newImage: boolean
+  /** What the registry has. null when there is no tag to check, '' before the first answer. */
+  update: { state: '' | 'current' | 'available' | 'unknown'; reason?: string; checked?: string } | null
 }
 export type JobState = 'running' | 'succeeded' | 'failed' | 'canceled'
 export interface Job {
@@ -103,6 +105,7 @@ export const api = {
   check: (id: string, name: string, content: string) => call<{ problem: string }>('POST', `${at(id)}/check`, { name, content }),
   save: (id: string, f: DiskFile, force: boolean) => call<{ revision: string }>('PUT', `${at(id)}/file`, { name: f.name, content: f.content, revision: f.revision, force }),
   run: (id: string, action: Action, services: string[] = []) => call<Job>('POST', `${at(id)}/job`, { action, services }),
+  checkUpdates: (id: string) => call<null>('POST', `${at(id)}/updates`),
   cancel: (id: string) => call<null>('DELETE', `${at(id)}/job`),
   suggestions: () => call<Suggestion[]>('GET', 'suggestions'),
   containerFolders: (id: string, container: string, dir: string) => call<Folder>('GET', `${at(id)}/folders/${encodeURIComponent(container)}?dir=${encodeURIComponent(dir)}`),
