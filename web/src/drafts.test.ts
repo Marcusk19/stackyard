@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { merge, saveOrder, toDisk } from './drafts.ts'
+import { anyUnsaved, holdUnsaved, merge, saveOrder, toDisk } from './drafts.ts'
 
 const file = (content: string, revision: string, name = 'compose.yaml') => ({ name, content, revision })
 
@@ -35,4 +35,14 @@ test('.env is saved first', () => {
   const d = merge({}, [file('a', '1'), file('b', '1', '.env')])
   for (const k in d) d[k] = { ...d[k], text: 'x' }
   assert.deepEqual(saveOrder(d).map(f => f.name), ['.env', 'compose.yaml'])
+})
+
+test('text typed outside the drafts counts as unsaved until it is let go', () => {
+  const clean = merge({}, [file('a', '1')])
+  assert.equal(anyUnsaved({ s: clean }), false)
+  assert.equal(anyUnsaved({ s: { 'compose.yaml': { ...clean['compose.yaml'], text: 'mine' } } }), true)
+  const letGo = holdUnsaved()
+  assert.equal(anyUnsaved({ s: clean }), true)
+  letGo()
+  assert.equal(anyUnsaved({ s: clean }), false)
 })

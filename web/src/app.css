@@ -67,6 +67,7 @@ input[aria-invalid=true] { border-color: var(--bad); }
 
 .layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); min-height: 100vh; }
 .side { position: sticky; top: 0; height: 100vh; overflow: auto; display: flex; flex-direction: column; gap: 12px; padding: 18px 12px; border-right: 1px solid var(--line); background: var(--surface); }
+.side-head { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
 .brand { font-size: 16px; font-weight: 700; color: var(--ink); text-decoration: none; padding: 0 8px; }
 .side li a { display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: 6px; color: var(--ink); text-decoration: none; }
 .side li a:hover { background: var(--bg); }
@@ -233,6 +234,14 @@ dialog::backdrop { background: rgb(10 14 22 / .5); }
 .folders button { color: var(--ink); text-align: left; }
 .path-form { display: flex; gap: 8px; }
 .path-form input { flex: 1; font-family: var(--mono); font-size: 12px; }
+
+.login { width: 100vw; max-width: none; height: 100dvh; max-height: none; border: 0; border-radius: 0; background: var(--bg); }
+.login[open] { display: grid; place-items: center; padding: 14px; }
+.login form { display: grid; gap: 10px; width: 100%; max-width: 340px; padding: 24px; margin-bottom: 12vh; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.login .brand { padding: 0; }
+.login label { font-weight: 550; margin-top: 4px; }
+.login input, .login button { min-height: 38px; }
+.login .error:empty { display: none; }
 
 @media (max-width: 860px) {
   .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }

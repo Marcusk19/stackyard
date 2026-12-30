@@ -2,11 +2,13 @@ import './app.css'
 import { render } from 'preact'
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
 import { AddStack } from './add.tsx'
-import { api, listen, type Action, type Engine, type Stack } from './api.ts'
-import { dirty, type Drafts } from './drafts.ts'
+import { api, listen, logOut, session, type Action, type Engine, type Stack } from './api.ts'
+import { anyUnsaved, type Drafts } from './drafts.ts'
+import { Login } from './login.tsx'
 import { useReload } from './reload.ts'
+import { mustLogIn } from './session.ts'
 import { StackPage } from './stack.tsx'
-import { Badge, Notice, StackStatus } from './ui.tsx'
+import { Badge, Dialog, Notice, StackStatus } from './ui.tsx'
 
 /** #/stack/<id>/<tab> */
 export function parseRoute(hash: string) {
@@ -14,15 +16,18 @@ export function parseRoute(hash: string) {
   return page === 'stack' && id ? { id, tab: tab === 'configure' ? 'configure' as const : 'services' as const } : null
 }
 
-function App() {
+function App({ canLogOut }: { canLogOut: boolean }) {
   const [route, setRoute] = useState(() => parseRoute(location.hash))
   const [data, setData] = useState<{ engines: Engine[]; stacks: Stack[] } | null>(null)
   const [error, setError] = useState('')
   const [offline, setOffline] = useState('')
   const [adding, setAdding] = useState(false)
+  const [leaving, setLeaving] = useState(false)
+  const [loggingOut, setLoggingOut] = useState(false)
   const [version, setVersion] = useState(0)
   // Unsaved edits live here, so they survive moving between stacks.
   const drafts = useRef<Record<string, Drafts>>({})
+  const unsaved = () => anyUnsaved(drafts.current)
 
   // Shown by the stack page even when it finished before the page loaded.
   const startedJob = useRef(0)
@@ -42,7 +47,7 @@ function App() {
     window.addEventListener('focus', soon)
     window.addEventListener('hashchange', navigate)
     const warn = (e: BeforeUnloadEvent) => {
-      if (Object.values(drafts.current).some(d => Object.values(d).some(dirty))) e.preventDefault()
+      if (unsaved()) e.preventDefault()
     }
     window.addEventListener('beforeunload', warn)
     return () => {
@@ -57,11 +62,20 @@ function App() {
     try { startedJob.current = (await api.run(id, action)).id; refresh(); location.hash = `#/stack/${id}/services` } catch (e) { setError((e as Error).message) }
   }
 
+  const leave = async () => {
+    setLeaving(false); setLoggingOut(true)
+    try { await logOut() } catch (e) { setError((e as Error).message) }
+    setLoggingOut(false)
+  }
+
   const stacks = data?.stacks ?? []
   return (
-    <div class="layout">
+    <div class="layout" inert={loggingOut}>
       <nav class={route ? 'side has-page' : 'side'} aria-label="Stacks">
-        <a class="brand" href="#/">Stackyard</a>
+        <div class="side-head">
+          <a class="brand" href="#/">Stackyard</a>
+          {canLogOut && <button class="quiet" onClick={() => unsaved() ? setLeaving(true) : leave()}>Log out</button>}
+        </div>
         <ul>
           {stacks.map(s => (
             <li key={s.id}>
@@ -86,6 +100,13 @@ function App() {
           : data && <Overview stacks={stacks} engines={data.engines} onAdd={() => setAdding(true)} onRun={run} />}
       </main>
       {adding && data && <AddStack engines={data.engines} onClose={() => setAdding(false)} onAdded={id => { setAdding(false); refresh(); location.hash = `#/stack/${id}/services` }} />}
+      {leaving && (
+        <Dialog title="Log out without saving?" onClose={() => setLeaving(false)}>
+          <p>Your unsaved edits will be lost.</p>
+          <div class="dialog-foot"><span class="grow" /><button onClick={() => setLeaving(false)}>Cancel</button>
+            <button class="danger" onClick={leave}>Log out and lose edits</button></div>
+        </Dialog>
+      )}
     </div>
   )
 }
@@ -126,4 +147,21 @@ function Overview({ stacks, engines, onAdd, onRun }: { stacks: Stack[]; engines:
   )
 }
 
-render(<App />, document.getElementById('app')!)
+function Root() {
+  const [access, setAccess] = useState(session.access)
+  const [error, setError] = useState('')
+  useEffect(() => session.onChange(() => setAccess(session.access)), [])
+  useEffect(() => {
+    const ask = () => { session.check().catch(e => { setError(e.message); setTimeout(ask, 3000) }) }
+    ask()
+  }, [])
+  if (access === 'unknown') return error ? <main><Notice>{error}</Notice></main> : null
+  return (
+    <>
+      {access !== 'loggedOut' && <App canLogOut={access !== 'open'} />}
+      {mustLogIn(access) && <Login expired={access === 'expired'} />}
+    </>
+  )
+}
+
+render(<Root />, document.getElementById('app')!)

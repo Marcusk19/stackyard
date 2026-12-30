@@ -1,3 +1,5 @@
+import { mustLogIn, Session, type SessionState } from './session.ts'
+
 export interface Engine { id: string; label: string }
 export interface Port { host: string; container: string }
 export interface Container {
@@ -24,23 +26,56 @@ export interface Folder { dir: string; parent: string; compose: boolean; unseen?
 
 export class ApiError extends Error {
   status: number
-  constructor(status: number, message: string) { super(message); this.status = status }
+  retryAfter: number
+  constructor(status: number, message: string, retryAfter = 0) { super(message); this.status = status; this.retryAfter = retryAfter }
 }
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+const silent = () => new ApiError(0, 'Stackyard is not responding. Check that it is still running.')
+
+async function send<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   let res: Response
   try {
     res = await fetch(base() + path, {
       method,
       headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
     })
   } catch {
-    throw new ApiError(0, 'Stackyard is not responding. Check that it is still running.')
+    throw silent()
   }
   const data = res.status === 204 ? null : await res.json().catch(() => null)
-  if (!res.ok) throw new ApiError(res.status, data?.error ?? `Request failed (${res.status}).`)
+  if (res.status >= 502 && res.status <= 504 && !data) throw silent()
+  if (!res.ok) throw new ApiError(res.status, data?.error ?? `Request failed (${res.status}).`, Number(res.headers.get('Retry-After')) || 0)
   return data as T
+}
+
+const sendSession = <T>(method: string, body?: unknown) => send<T>(method, 'session', body, AbortSignal.timeout(10_000))
+
+export const session = new Session(() => sendSession<SessionState>('GET'))
+
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  for (;;) {
+    const sent = session.changes
+    try {
+      return await send<T>(method, path, body)
+    } catch (e) {
+      if (!(e instanceof ApiError) || e.status !== 401) throw e
+      session.refused(sent)
+      if (method !== 'GET') throw new ApiError(401, 'Your session ended before this was done. Try again.')
+      await session.untilLoggedIn()
+    }
+  }
+}
+
+export async function logIn(password: string) {
+  await sendSession('POST', { password })
+  if (mustLogIn(await session.check())) throw new ApiError(0, 'The password is right, but this browser did not keep the login. Allow cookies for this address.')
+}
+
+export async function logOut() {
+  await sendSession('DELETE')
+  await session.leave()
 }
 
 /** location.origin leaves out a password in the address, which fetch would reject. */
@@ -63,24 +98,45 @@ export const api = {
   browse: (dir: string) => call<Folder>('GET', `browse?dir=${encodeURIComponent(dir)}`),
 }
 
+const RETRY_MS = 3000
+
 /**
- * Listens to a server stream while the tab is visible. Hidden tabs let go,
- * because browsers allow only six connections per site across all tabs.
+ * Listens to a server stream while the tab is visible and logged in. Hidden
+ * tabs let go, because browsers allow only six connections per site across all tabs.
  */
 export function listen(path: string, on: Record<string, (data: any, close: () => void) => void>, onOpen?: () => void): () => void {
   let source: EventSource | null = null
+  let retry: ReturnType<typeof setTimeout> | undefined
+  let refusals = 0
   let done = false
-  const close = () => { source?.close(); source = null }
-  const finish = () => { done = true; close(); document.removeEventListener('visibilitychange', sync) }
+  const close = () => { source?.close(); source = null; clearTimeout(retry); retry = undefined }
+  const finish = () => { done = true; close(); document.removeEventListener('visibilitychange', sync); forget() }
+  const paused = () => done || document.hidden || mustLogIn(session.access)
+  const later = (next: () => void) => { retry = setTimeout(() => { retry = undefined; next() }, RETRY_MS) }
+
+  const findOutWhy = async () => {
+    const access = await session.check().catch(() => 'no answer' as const)
+    if (paused() || source || retry) return
+    if (access === 'no answer') later(findOutWhy)
+    else if (++refusals < 2) later(sync)
+  }
+
   const sync = () => {
-    if (document.hidden) return close()
-    if (source || done) return
-    source = new EventSource(base() + path)
-    if (onOpen) source.onopen = onOpen
+    if (paused()) return close()
+    if (source || retry) return
+    const opened = source = new EventSource(base() + path)
+    opened.onopen = () => { refusals = 0; onOpen?.() }
+    opened.onerror = () => {
+      const browserRetries = opened.readyState !== EventSource.CLOSED
+      if (browserRetries || opened !== source) return
+      source = null
+      findOutWhy()
+    }
     for (const [event, fn] of Object.entries(on)) {
-      source.addEventListener(event, e => fn(JSON.parse((e as MessageEvent).data), finish))
+      opened.addEventListener(event, e => fn(JSON.parse((e as MessageEvent).data), finish))
     }
   }
+  const forget = session.onChange(() => { refusals = 0; sync() })
   document.addEventListener('visibilitychange', sync)
   sync()
   return finish
