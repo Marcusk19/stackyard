@@ -14,6 +14,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/Marcusk19/stackyard/internal/dotenv"
+	"github.com/Marcusk19/stackyard/internal/jobs"
 )
 
 // Project is what a compose command needs to know about a stack.
@@ -265,6 +266,9 @@ func (e Engine) commands(p Project, a Action, services []string) ([][]string, er
 		return e.args(p, p.Files, slices.Concat(profile, args, services)...)
 	}
 	pull := cmd("pull", "--ignore-buildable")
+	if e.json {
+		pull = slices.Insert(pull, len(e.compose), "--progress", "json")
+	}
 	switch a {
 	case Deploy:
 		return [][]string{cmd("up", "-d")}, nil
@@ -306,17 +310,26 @@ func (e Engine) Validate(p Project, a Action, services []string) error {
 }
 
 // Perform runs an action, streaming what it does to w.
-func (e Engine) Perform(ctx context.Context, p Project, m Model, a Action, services []string, w io.Writer) error {
+func (e Engine) Perform(ctx context.Context, p Project, m Model, a Action, services []string, w Output) error {
 	commands, err := e.commands(p, a, services)
 	if err != nil {
 		return err
 	}
+	pulls := a == Pull || a == Redeploy
+	at := jobs.Progress{Phase: jobs.Pulling}
+	pulled := func(done, total, percent int) {
+		if pulls {
+			at.Done, at.Total, at.Percent = done, total, percent
+			w.SetProgress(at)
+		}
+	}
+	pulled(0, 0, 0)
 	ups := a == Deploy || a == Redeploy || a == Cleanup
 	targets := m.targets(services)
 	if !e.v2 && (ups || a == Pull) {
 		// These tools may report success when a pull fails, or remove the old
 		// containers before they find out. Get the images first, or stop here.
-		if err := e.pullImages(ctx, p, targets, a == Pull || a == Redeploy, w); err != nil {
+		if err := e.pullImages(ctx, p, targets, pulls, w, pulled); err != nil {
 			return err
 		}
 	}
@@ -333,6 +346,29 @@ func (e Engine) Perform(ctx context.Context, p Project, m Model, a Action, servi
 				return err
 			}
 		}
+	}
+	if e.v2 && pulls {
+		share := 1.0
+		if a == Redeploy {
+			share = pullShare
+		}
+		log := newPullLog(w, share, pulled)
+		err := echo(ctx, p.Dir, log, commands[0])
+		log.flush()
+		if err != nil {
+			// With Podman the error may leave out which image it is about.
+			for _, s := range m.Services {
+				if slices.Contains(log.failed, s.Name) {
+					fmt.Fprintf(w, "%s uses the image %s\n", s.Name, s.Image)
+				}
+			}
+			return err
+		}
+		commands = commands[1:]
+	}
+	if a == Redeploy {
+		at.Phase, at.Percent = jobs.Updating, 100*pullShare
+		w.SetProgress(at)
 	}
 	for _, args := range commands {
 		if err := echo(ctx, p.Dir, w, args); err != nil {
@@ -391,7 +427,7 @@ func (m Model) targets(names []string) []Service {
 	})
 }
 
-func (e Engine) pullImages(ctx context.Context, p Project, targets []Service, always bool, w io.Writer) error {
+func (e Engine) pullImages(ctx context.Context, p Project, targets []Service, always bool, w io.Writer, pulled func(done, total, percent int)) error {
 	var refs []string
 	for _, s := range targets {
 		if s.Build || s.Image == "" || s.noPull {
@@ -409,7 +445,8 @@ func (e Engine) pullImages(ctx context.Context, p Project, targets []Service, al
 	if !always {
 		local = e.localImages(ctx, refs)
 	}
-	for _, ref := range refs {
+	for i, ref := range refs {
+		pulled(i, len(refs), 0)
 		if local[fullRef(ref)].id != "" {
 			continue
 		}
@@ -417,6 +454,7 @@ func (e Engine) pullImages(ctx context.Context, p Project, targets []Service, al
 			return fmt.Errorf("could not pull %s, so no container was changed: %w", ref, err)
 		}
 	}
+	pulled(len(refs), len(refs), 0)
 	return nil
 }
 

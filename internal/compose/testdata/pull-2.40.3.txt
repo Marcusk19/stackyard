@@ -1,0 +1,149 @@
+{"id":"c","text":"Skipped - Image is already being pulled by b"}
+{"id":"a","text":"Pulling"}
+{"id":"b","text":"Pulling"}
+{"id":"98104829f3fe","parent_id":"a","text":"Pulling fs layer"}
+{"id":"589002ba0eae","parent_id":"a","text":"Pulling fs layer"}
+{"id":"d631a49fb4f7","parent_id":"a","text":"Pulling fs layer"}
+{"id":"1d9cbdb003be","parent_id":"a","text":"Pulling fs layer"}
+{"id":"e914c6e98e37","parent_id":"a","text":"Pulling fs layer"}
+{"id":"8f7c784e2471","parent_id":"a","text":"Pulling fs layer"}
+{"id":"44fa0a5a779f","parent_id":"a","text":"Pulling fs layer"}
+{"id":"98104829f3fe","parent_id":"a","text":"Downloading","status":"[==================================================\u003e]  1.398kB/1.398kB","current":1398,"total":1398,"percent":100}
+{"id":"cf136dd32e23","parent_id":"b","text":"Pulling fs layer"}
+{"id":"7a6f39ddba3a","parent_id":"b","text":"Pulling fs layer"}
+{"id":"eb1bc6c20aca","parent_id":"b","text":"Pulling fs layer"}
+{"id":"35f63ade65d9","parent_id":"b","text":"Pulling fs layer"}
+{"id":"de426e1b9a7e","parent_id":"b","text":"Pulling fs layer"}
+{"id":"da0a1c98e295","parent_id":"b","text":"Pulling fs layer"}
+{"id":"d4888a6c9648","parent_id":"b","text":"Pulling fs layer"}
+{"id":"ebe484176e35","parent_id":"b","text":"Pulling fs layer"}
+{"id":"0c45a95e0c1f","parent_id":"b","text":"Pulling fs layer"}
+{"id":"da0a1c98e295","parent_id":"b","text":"Already exists","percent":100}
+{"id":"98104829f3fe","parent_id":"a","text":"Downloading","status":"[==================================================\u003e]  1.398kB/1.398kB","current":1398,"total":1398,"percent":100}
+{"id":"589002ba0eae","parent_id":"a","text":"Downloading","status":"[==================================================\u003e]  3.862MB/3.862MB","current":3861821,"total":3861821,"percent":100}
+{"id":"d631a49fb4f7","parent_id":"a","text":"Downloading","status":"[==================================================\u003e]     956B/956B","current":956,"total":956,"percent":100}
+{"id":"e914c6e98e37","parent_id":"a","text":"Downloading","status":"[==================================================\u003e]     626B/626B","current":626,"total":626,"percent":100}
+{"id":"d631a49fb4f7","parent_id":"a","text":"Downloading","status":"[==================================================\u003e]     956B/956B","current":956,"total":956,"percent":100}
+{"id":"44fa0a5a779f","parent_id":"a","text":"Downloading","status":"[==================================================\u003e]   1.21kB/1.21kB","current":1210,"total":1210,"percent":100}
+{"id":"98104829f3fe","parent_id":"a","text":"Download complete","percent":100}
+{"id":"589002ba0eae","parent_id":"a","text":"Downloading","status":"[==================================================\u003e]  3.862MB/3.862MB","current":3861821,"total":3861821,"percent":100}
+{"id":"e914c6e98e37","parent_id":"a","text":"Downloading","status":"[==================================================\u003e]     626B/626B","current":626,"total":626,"percent":100}
+{"id":"8f7c784e2471","parent_id":"a","text":"Downloading","status":"[==================================================\u003e]     405B/405B","current":405,"total":405,"percent":100}
+{"id":"44fa0a5a779f","parent_id":"a","text":"Downloading","status":"[==================================================\u003e]   1.21kB/1.21kB","current":1210,"total":1210,"percent":100}
+{"id":"589002ba0eae","parent_id":"a","text":"Downloading","status":"[==================================================\u003e]  3.862MB/3.862MB","current":3861821,"total":3861821,"percent":100}
+{"id":"e914c6e98e37","parent_id":"a","text":"Downloading","status":"[==================================================\u003e]     626B/626B","current":626,"total":626,"percent":100}
+{"id":"8f7c784e2471","parent_id":"a","text":"Downloading","status":"[==================================================\u003e]     405B/405B","current":405,"total":405,"percent":100}
+{"id":"d631a49fb4f7","parent_id":"a","text":"Downloading","status":"[==================================================\u003e]     956B/956B","current":956,"total":956,"percent":100}
+{"id":"1d9cbdb003be","parent_id":"a","text":"Downloading","status":"[==================================================\u003e]  1.834MB/1.834MB","current":1834327,"total":1834327,"percent":100}
+{"id":"7a6f39ddba3a","parent_id":"b","text":"Downloading","status":"[==================================================\u003e]     109B/109B","current":109,"total":109,"percent":100}
+{"id":"cf136dd32e23","parent_id":"b","text":"Downloading","status":"[==================================================\u003e]     830B/830B","current":830,"total":830,"percent":100}
+{"id":"589002ba0eae","parent_id":"a","text":"Downloading","status":"[==================================================\u003e]  3.862MB/3.862MB","current":3861821,"total":3861821,"percent":100}
+{"id":"e914c6e98e37","parent_id":"a","text":"Downloading","status":"[==================================================\u003e]     626B/626B","current":626,"total":626,"percent":100}
+{"id":"8f7c784e2471","parent_id":"a","text":"Downloading","status":"[==================================================\u003e]     405B/405B","current":405,"total":405,"percent":100}
+{"id":"1d9cbdb003be","parent_id":"a","text":"Downloading","status":"[==================================================\u003e]  1.834MB/1.834MB","current":1834327,"total":1834327,"percent":100}
+{"id":"44fa0a5a779f","parent_id":"a","text":"Downloading","status":"[==================================================\u003e]   1.21kB/1.21kB","current":1210,"total":1210,"percent":100}
+{"id":"7a6f39ddba3a","parent_id":"b","text":"Downloading","status":"[==================================================\u003e]     109B/109B","current":109,"total":109,"percent":100}
+{"id":"eb1bc6c20aca","parent_id":"b","text":"Downloading","status":"[==========================================\u003e        ]  2.097MB/2.481MB","current":2097152,"total":2481267,"percent":84}
+{"id":"cf136dd32e23","parent_id":"b","text":"Downloading","status":"[==================================================\u003e]     830B/830B","current":830,"total":830,"percent":100}
+{"id":"d631a49fb4f7","parent_id":"a","text":"Download complete","percent":100}
+{"id":"1d9cbdb003be","parent_id":"a","text":"Downloading","status":"[==================================================\u003e]  1.834MB/1.834MB","current":1834327,"total":1834327,"percent":100}
+{"id":"44fa0a5a779f","parent_id":"a","text":"Downloading","status":"[==================================================\u003e]   1.21kB/1.21kB","current":1210,"total":1210,"percent":100}
+{"id":"589002ba0eae","parent_id":"a","text":"Download complete","percent":100}
+{"id":"e914c6e98e37","parent_id":"a","text":"Download complete","percent":100}
+{"id":"8f7c784e2471","parent_id":"a","text":"Download complete","percent":100}
+{"id":"589002ba0eae","parent_id":"a","text":"Extracting","status":"1 s","current":1}
+{"id":"cf136dd32e23","parent_id":"b","text":"Downloading","status":"[==================================================\u003e]     830B/830B","current":830,"total":830,"percent":100}
+{"id":"7a6f39ddba3a","parent_id":"b","text":"Downloading","status":"[==================================================\u003e]     109B/109B","current":109,"total":109,"percent":100}
+{"id":"eb1bc6c20aca","parent_id":"b","text":"Downloading","status":"[==================================================\u003e]  2.481MB/2.481MB","current":2481267,"total":2481267,"percent":100}
+{"id":"35f63ade65d9","parent_id":"b","text":"Downloading","status":"[=====\u003e                                             ]  5.243MB/47.83MB","current":5242880,"total":47834766,"percent":10}
+{"id":"de426e1b9a7e","parent_id":"b","text":"Downloading","status":"[=====\u003e                                             ]  1.049MB/9.24MB","current":1048576,"total":9240065,"percent":11}
+{"id":"d4888a6c9648","parent_id":"b","text":"Downloading","status":"[==================================================\u003e]     190B/190B","current":190,"total":190,"percent":100}
+{"id":"1d9cbdb003be","parent_id":"a","text":"Downloading","status":"[==================================================\u003e]  1.834MB/1.834MB","current":1834327,"total":1834327,"percent":100}
+{"id":"44fa0a5a779f","parent_id":"a","text":"Download complete","percent":100}
+{"id":"589002ba0eae","parent_id":"a","text":"Extracting","status":"1 s","current":1}
+{"id":"35f63ade65d9","parent_id":"b","text":"Downloading","status":"[=================\u003e                                 ]  16.78MB/47.83MB","current":16777216,"total":47834766,"percent":35}
+{"id":"de426e1b9a7e","parent_id":"b","text":"Downloading","status":"[============================\u003e                      ]  5.243MB/9.24MB","current":5242880,"total":9240065,"percent":56}
+{"id":"d4888a6c9648","parent_id":"b","text":"Downloading","status":"[==================================================\u003e]     190B/190B","current":190,"total":190,"percent":100}
+{"id":"ebe484176e35","parent_id":"b","text":"Downloading","status":"[==================================================\u003e]     619B/619B","current":619,"total":619,"percent":100}
+{"id":"cf136dd32e23","parent_id":"b","text":"Downloading","status":"[==================================================\u003e]     830B/830B","current":830,"total":830,"percent":100}
+{"id":"7a6f39ddba3a","parent_id":"b","text":"Downloading","status":"[==================================================\u003e]     109B/109B","current":109,"total":109,"percent":100}
+{"id":"eb1bc6c20aca","parent_id":"b","text":"Downloading","status":"[==================================================\u003e]  2.481MB/2.481MB","current":2481267,"total":2481267,"percent":100}
+{"id":"589002ba0eae","parent_id":"a","text":"Extracting","status":"1 s","current":1}
+{"id":"7a6f39ddba3a","parent_id":"b","text":"Download complete","percent":100}
+{"id":"eb1bc6c20aca","parent_id":"b","text":"Downloading","status":"[==================================================\u003e]  2.481MB/2.481MB","current":2481267,"total":2481267,"percent":100}
+{"id":"35f63ade65d9","parent_id":"b","text":"Downloading","status":"[=======================\u003e                           ]  22.02MB/47.83MB","current":22020096,"total":47834766,"percent":46}
+{"id":"de426e1b9a7e","parent_id":"b","text":"Downloading","status":"[==================================\u003e                ]  6.291MB/9.24MB","current":6291456,"total":9240065,"percent":68}
+{"id":"d4888a6c9648","parent_id":"b","text":"Downloading","status":"[==================================================\u003e]     190B/190B","current":190,"total":190,"percent":100}
+{"id":"ebe484176e35","parent_id":"b","text":"Downloading","status":"[==================================================\u003e]     619B/619B","current":619,"total":619,"percent":100}
+{"id":"cf136dd32e23","parent_id":"b","text":"Download complete","percent":100}
+{"id":"1d9cbdb003be","parent_id":"a","text":"Download complete","percent":100}
+{"id":"589002ba0eae","parent_id":"a","text":"Extracting","status":"1 s","current":1}
+{"id":"eb1bc6c20aca","parent_id":"b","text":"Download complete","percent":100}
+{"id":"35f63ade65d9","parent_id":"b","text":"Downloading","status":"[===============================\u003e                   ]  30.41MB/47.83MB","current":30408704,"total":47834766,"percent":63}
+{"id":"de426e1b9a7e","parent_id":"b","text":"Downloading","status":"[==================================================\u003e]   9.24MB/9.24MB","current":9240065,"total":9240065,"percent":100}
+{"id":"d4888a6c9648","parent_id":"b","text":"Downloading","status":"[==================================================\u003e]     190B/190B","current":190,"total":190,"percent":100}
+{"id":"ebe484176e35","parent_id":"b","text":"Download complete","percent":100}
+{"id":"0c45a95e0c1f","parent_id":"b","text":"Downloading","status":"[=====\u003e                                             ]  3.146MB/27.13MB","current":3145728,"total":27131609,"percent":11}
+{"id":"589002ba0eae","parent_id":"a","text":"Extracting","status":"1 s","current":1}
+{"id":"0c45a95e0c1f","parent_id":"b","text":"Downloading","status":"[=====\u003e                                             ]  3.146MB/27.13MB","current":3145728,"total":27131609,"percent":11}
+{"id":"35f63ade65d9","parent_id":"b","text":"Downloading","status":"[================================\u003e                  ]  31.46MB/47.83MB","current":31457280,"total":47834766,"percent":65}
+{"id":"de426e1b9a7e","parent_id":"b","text":"Downloading","status":"[==================================================\u003e]   9.24MB/9.24MB","current":9240065,"total":9240065,"percent":100}
+{"id":"d4888a6c9648","parent_id":"b","text":"Download complete","percent":100}
+{"id":"589002ba0eae","parent_id":"a","text":"Pull complete","percent":100}
+{"id":"35f63ade65d9","parent_id":"b","text":"Downloading","status":"[================================================\u003e  ]  46.14MB/47.83MB","current":46137344,"total":47834766,"percent":96}
+{"id":"de426e1b9a7e","parent_id":"b","text":"Download complete","percent":100}
+{"id":"0c45a95e0c1f","parent_id":"b","text":"Downloading","status":"[===========================\u003e                       ]  14.68MB/27.13MB","current":14680064,"total":27131609,"percent":54}
+{"id":"75eb739a17cd","parent_id":"a","text":"Downloading","status":"[==================================================\u003e]  30.29kB/30.29kB","current":30289,"total":30289,"percent":100}
+{"id":"35f63ade65d9","parent_id":"b","text":"Downloading","status":"[==================================================\u003e]  47.83MB/47.83MB","current":47834766,"total":47834766,"percent":100}
+{"id":"0c45a95e0c1f","parent_id":"b","text":"Downloading","status":"[======================================\u003e            ]  20.97MB/27.13MB","current":20971520,"total":27131609,"percent":77}
+{"id":"75eb739a17cd","parent_id":"a","text":"Downloading","status":"[==================================================\u003e]  30.29kB/30.29kB","current":30289,"total":30289,"percent":100}
+{"id":"35f63ade65d9","parent_id":"b","text":"Downloading","status":"[==================================================\u003e]  47.83MB/47.83MB","current":47834766,"total":47834766,"percent":100}
+{"id":"0c45a95e0c1f","parent_id":"b","text":"Downloading","status":"[==================================================\u003e]  27.13MB/27.13MB","current":27131609,"total":27131609,"percent":100}
+{"id":"75eb739a17cd","parent_id":"a","text":"Download complete","percent":100}
+{"id":"bfdaff31fc65","parent_id":"a","text":"Downloading","status":"[==================================================\u003e]  472.7kB/472.7kB","current":472728,"total":472728,"percent":100}
+{"id":"0c45a95e0c1f","parent_id":"b","text":"Download complete","percent":100}
+{"id":"ed3b0aad6ca0","parent_id":"b","text":"Downloading","status":"[==================================================\u003e]   60.3kB/60.3kB","current":60303,"total":60303,"percent":100}
+{"id":"35f63ade65d9","parent_id":"b","text":"Download complete","percent":100}
+{"id":"35f63ade65d9","parent_id":"b","text":"Extracting","status":"1 s","current":1}
+{"id":"bfdaff31fc65","parent_id":"a","text":"Downloading","status":"[==================================================\u003e]  472.7kB/472.7kB","current":472728,"total":472728,"percent":100}
+{"id":"1d9cbdb003be","parent_id":"a","text":"Extracting","status":"1 s","current":1}
+{"id":"b4ec481db965","parent_id":"b","text":"Downloading","status":"[==================================================\u003e]    693kB/693kB","current":692994,"total":692994,"percent":100}
+{"id":"ed3b0aad6ca0","parent_id":"b","text":"Download complete","percent":100}
+{"id":"35f63ade65d9","parent_id":"b","text":"Extracting","status":"1 s","current":1}
+{"id":"bfdaff31fc65","parent_id":"a","text":"Download complete","percent":100}
+{"id":"1d9cbdb003be","parent_id":"a","text":"Extracting","status":"1 s","current":1}
+{"id":"dc5cc7c1a86d","parent_id":"b","text":"Downloading","status":"[==================================================\u003e]  3.119MB/3.119MB","current":3118645,"total":3118645,"percent":100}
+{"id":"b4ec481db965","parent_id":"b","text":"Download complete","percent":100}
+{"id":"2619b1aa214c","parent_id":"b","text":"Downloading","status":"[===============\u003e                                   ]  1.049MB/3.305MB","current":1048576,"total":3304706,"percent":31}
+{"id":"35f63ade65d9","parent_id":"b","text":"Extracting","status":"1 s","current":1}
+{"id":"1d9cbdb003be","parent_id":"a","text":"Pull complete","percent":100}
+{"id":"2619b1aa214c","parent_id":"b","text":"Downloading","status":"[==================================================\u003e]  3.305MB/3.305MB","current":3304706,"total":3304706,"percent":100}
+{"id":"dc5cc7c1a86d","parent_id":"b","text":"Download complete","percent":100}
+{"id":"35f63ade65d9","parent_id":"b","text":"Extracting","status":"1 s","current":1}
+{"id":"2619b1aa214c","parent_id":"b","text":"Download complete","percent":100}
+{"id":"35f63ade65d9","parent_id":"b","text":"Extracting","status":"1 s","current":1}
+{"id":"e914c6e98e37","parent_id":"a","text":"Extracting","status":"1 s","current":1}
+{"id":"35f63ade65d9","parent_id":"b","text":"Extracting","status":"1 s","current":1}
+{"id":"e914c6e98e37","parent_id":"a","text":"Pull complete","percent":100}
+{"id":"35f63ade65d9","parent_id":"b","text":"Pull complete","percent":100}
+{"id":"de426e1b9a7e","parent_id":"b","text":"Extracting","status":"1 s","current":1}
+{"id":"d631a49fb4f7","parent_id":"a","text":"Pull complete","percent":100}
+{"id":"de426e1b9a7e","parent_id":"b","text":"Pull complete","percent":100}
+{"id":"8f7c784e2471","parent_id":"a","text":"Pull complete","percent":100}
+{"id":"eb1bc6c20aca","parent_id":"b","text":"Extracting","status":"1 s","current":1}
+{"id":"44fa0a5a779f","parent_id":"a","text":"Extracting","status":"1 s","current":1}
+{"id":"44fa0a5a779f","parent_id":"a","text":"Pull complete","percent":100}
+{"id":"eb1bc6c20aca","parent_id":"b","text":"Pull complete","percent":100}
+{"id":"0c45a95e0c1f","parent_id":"b","text":"Extracting","status":"1 s","current":1}
+{"id":"98104829f3fe","parent_id":"a","text":"Pull complete","percent":100}
+{"id":"a","text":"Pulled"}
+{"id":"0c45a95e0c1f","parent_id":"b","text":"Extracting","status":"1 s","current":1}
+{"id":"0c45a95e0c1f","parent_id":"b","text":"Extracting","status":"1 s","current":1}
+{"id":"0c45a95e0c1f","parent_id":"b","text":"Extracting","status":"1 s","current":1}
+{"id":"0c45a95e0c1f","parent_id":"b","text":"Extracting","status":"1 s","current":1}
+{"id":"0c45a95e0c1f","parent_id":"b","text":"Pull complete","percent":100}
+{"id":"7a6f39ddba3a","parent_id":"b","text":"Pull complete","percent":100}
+{"id":"ebe484176e35","parent_id":"b","text":"Pull complete","percent":100}
+{"id":"d4888a6c9648","parent_id":"b","text":"Pull complete","percent":100}
+{"id":"cf136dd32e23","parent_id":"b","text":"Pull complete","percent":100}
+{"id":"b","text":"Pulled"}

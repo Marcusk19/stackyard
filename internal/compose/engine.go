@@ -26,6 +26,8 @@ type Engine struct {
 	// v2 marks the official Compose v2 tool, whichever CLI launched it. Other
 	// tools only get flags that every implementation shares.
 	v2 bool
+
+	json bool // knows "--progress json"
 }
 
 var candidates = []Engine{
@@ -53,6 +55,7 @@ func Detect(ctx context.Context) []Engine {
 				return
 			}
 			e.v2 = strings.Contains(string(out), "Docker Compose version")
+			e.json = e.v2 && reportsJSON(string(out))
 			if e.ID == "podman" && !e.v2 {
 				log.Print("Podman is not offered: \"podman compose\" runs podman-compose here, which Stackyard does not support. Install docker-compose and restart.")
 				return

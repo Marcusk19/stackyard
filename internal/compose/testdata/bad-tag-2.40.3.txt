@@ -1,0 +1,5 @@
+{"id":"a","text":"Pulling"}
+{"id":"b","text":"Pulling"}
+{"id":"a","text":"Error","status":"failed to resolve reference \"public.ecr.aws/docker/library/busybox:no-such-tag\": public.ecr.aws/docker/library/busybox:no-such-tag: not found"}
+{"id":"b","status":"Interrupted"}
+{"error":true,"message":"Error response from daemon: failed to resolve reference \"public.ecr.aws/docker/library/busybox:no-such-tag\": public.ecr.aws/docker/library/busybox:no-such-tag: not found"}
