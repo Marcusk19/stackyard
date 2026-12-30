@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"encoding/json"
-	"io"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -94,7 +93,7 @@ func TestPruneImages(t *testing.T) {
 	const good = `{"engine":"docker","images":["bb"]}`
 
 	release := make(chan struct{})
-	j, err := s.jobs.Start("a", "docker/a", "redeploy", nil, func(context.Context, io.Writer) error { <-release; return nil })
+	j, err := s.jobs.Start("a", "docker/a", "redeploy", nil, func(context.Context, *jobs.Job) error { <-release; return nil })
 	if err != nil {
 		t.Fatal(err)
 	}
