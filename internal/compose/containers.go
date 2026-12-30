@@ -47,6 +47,9 @@ type Container struct {
 	// NewImage is true when the image tag now points at a different local image.
 	NewImage bool `json:"newImage"`
 
+	// Traefik is nil when the container has no Traefik labels.
+	Traefik *Traefik `json:"traefik"`
+
 	Project string   `json:"-"`
 	Dir     string   `json:"-"`
 	Files   []string `json:"-"`
@@ -126,7 +129,7 @@ func (e Engine) containers(ctx context.Context) ([]Container, error) {
 			State: r.State.Status, ExitCode: r.State.ExitCode, Restarts: r.RestartCount,
 			Created: r.Created, Started: r.State.StartedAt, Ports: []Port{},
 			Project: l[labelProject], Dir: l[labelDir], Hash: l[labelHash], imageID: trimID(r.Image),
-			PodmanCompose: l[labelPodmanCompose] != "",
+			PodmanCompose: l[labelPodmanCompose] != "", Traefik: parseTraefik(l),
 		}
 		if l[labelFiles] != "" {
 			c.Files = strings.Split(l[labelFiles], ",")
