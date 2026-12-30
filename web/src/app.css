@@ -57,6 +57,7 @@ input[aria-invalid=true] { border-color: var(--bad); }
 .badge.good { background: var(--good-bg); color: var(--good); }
 .badge.warn { background: var(--warn-bg); color: var(--warn); }
 .badge.bad { background: var(--bad-bg); color: var(--bad); }
+.badge.new { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); color: var(--accent-text); }
 .badge.busy { background: var(--accent); color: #fff; }
 
 .notice { display: flex; gap: 12px; justify-content: space-between; align-items: start; padding: 10px 12px; border-radius: 8px; background: var(--bad-bg); }

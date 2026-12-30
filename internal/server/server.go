@@ -21,6 +21,7 @@ import (
 
 	"github.com/Marcusk19/stackyard/internal/compose"
 	"github.com/Marcusk19/stackyard/internal/jobs"
+	"github.com/Marcusk19/stackyard/internal/registry"
 	"github.com/Marcusk19/stackyard/internal/stack"
 )
 
@@ -29,6 +30,7 @@ type Server struct {
 	engines  []compose.Engine
 	jobs     *jobs.Manager
 	feed     *feed
+	updates  *registry.Checker
 	auth     *auth
 	assets   fs.FS
 	stacks   string   // where the folder picker starts
@@ -42,6 +44,7 @@ func New(reg *stack.Registry, engines []compose.Engine, password, stacksDir stri
 	s := &Server{registry: reg, engines: engines, auth: newAuth(password, realClock, log.Printf), assets: assets, feed: newFeed(),
 		stacks: stacksDir, self: ownContainer("/proc/self/mountinfo"), boxed: inContainer()}
 	s.jobs = jobs.NewManager(s.feed.publish)
+	s.updates = registry.NewChecker(registry.NewClient().Digest, s.feed.publish)
 	return s
 }
 
@@ -73,6 +76,7 @@ func (s *Server) Handler() http.Handler {
 	handle("PUT /api/stacks/{id}/file", s.saveFile)
 	handle("POST /api/stacks/{id}/job", s.startJob)
 	handle("DELETE /api/stacks/{id}/job", s.cancelJob)
+	handle("POST /api/stacks/{id}/updates", s.checkUpdates)
 	handle("GET /api/stacks/{id}/job/stream", untilLogout(s.streamJob))
 	handle("GET /api/stacks/{id}/logs/{container}", untilLogout(s.streamLogs))
 	handle("GET /api/stacks/{id}/folders/{container}", s.containerFolders)
@@ -210,8 +214,10 @@ func (s *Server) getStack(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		files = []stack.File{}
 	}
+	v := s.views(r.Context(), []stack.Stack{st})[0]
+	s.addUpdates(&v)
 	writeJSON(w, http.StatusOK, map[string]any{
-		"stack": s.views(r.Context(), []stack.Stack{st})[0],
+		"stack": v,
 		"files": files,
 	})
 	return nil
@@ -412,6 +418,29 @@ func (s *Server) startJob(w http.ResponseWriter, r *http.Request) error {
 
 func (s *Server) cancelJob(w http.ResponseWriter, r *http.Request) error {
 	s.jobs.Cancel(r.PathValue("id"))
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// checkUpdates asks the registries again, and answers when they have.
+func (s *Server) checkUpdates(w http.ResponseWriter, r *http.Request) error {
+	st, err := s.registry.Get(r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	var asked []<-chan struct{}
+	for _, svc := range s.views(r.Context(), []stack.Stack{st})[0].Services {
+		if ref, digests := svc.Tag(svc.Containers); ref != "" {
+			asked = append(asked, s.updates.Check(ref, digests))
+		}
+	}
+	for _, done := range asked {
+		select {
+		case <-done:
+		case <-r.Context().Done():
+			return nil
+		}
+	}
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }

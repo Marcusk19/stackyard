@@ -188,3 +188,57 @@ func TestFolders(t *testing.T) {
 		t.Errorf("no shell: %v", err)
 	}
 }
+
+func TestTag(t *testing.T) {
+	const a, b = "sha256:aa", "sha256:bb"
+	for name, tc := range map[string]struct {
+		svc     Service
+		image   string // what the container was made from
+		digests []string
+		ref     string
+		want    []string
+	}{
+		"docker":                 {Service{Image: "nginx"}, "nginx", []string{"nginx@" + a}, "docker.io/library/nginx:latest", []string{a}},
+		"podman, both digests":   {Service{Image: "nginx:1"}, "docker.io/library/nginx:1", []string{"docker.io/library/nginx@" + b, "docker.io/library/nginx@" + a}, "docker.io/library/nginx:1", []string{a, b}},
+		"other name, same image": {Service{Image: "ghcr.io/me/app"}, "ghcr.io/me/app", []string{"nginx@" + a}, "ghcr.io/me/app:latest", nil},
+		"port in the name":       {Service{Image: "localhost:5000/app"}, "localhost:5000/app:latest", []string{"localhost:5000/app@" + a}, "localhost:5000/app:latest", []string{a}},
+		"built":                  {Service{Image: "app", Build: true}, "app", []string{"app@" + a}, "", nil},
+		"built by podman":        {Service{Image: "localhost/app"}, "localhost/app", []string{"localhost/app@" + a}, "", nil},
+		"pinned":                 {Service{Image: "nginx:1@" + a}, "nginx:1@" + a, []string{"nginx@" + a}, "", nil},
+		"never pulled":           {Service{Image: "nginx", noPull: true}, "nginx", []string{"nginx@" + a}, "", nil},
+		"pulled only once":       {Service{Image: "nginx:1", keeps: true}, "nginx:1", []string{"nginx@" + a}, "", nil},
+		"tag not deployed yet":   {Service{Image: "nginx:2"}, "nginx:1", []string{"nginx@" + a}, "", nil},
+		"no image":               {Service{}, "", nil, "", nil},
+	} {
+		ref, digests := tc.svc.Tag([]Container{{Image: tc.image, digests: tc.digests}})
+		if ref != tc.ref || !slices.Equal(digests, tc.want) {
+			t.Errorf("%s: got %q %q", name, ref, digests)
+		}
+	}
+	if ref, _ := (Service{Image: "nginx"}).Tag(nil); ref != "" {
+		t.Errorf("not deployed: got %q", ref)
+	}
+}
+
+func TestPullPolicies(t *testing.T) {
+	bin, dir := t.TempDir(), t.TempDir()
+	cli := filepath.Join(bin, "engine")
+	os.WriteFile(cli, []byte("#!/bin/sh\ncat <<'Y'\nname: app\nservices:\n"+
+		"  a: {image: 'x:1', pull_policy: never}\n  b: {image: 'x:1', pull_policy: missing}\n  c: {image: 'x', pull_policy: if_not_present}\n"+
+		"  d: {image: 'x:1', pull_policy: daily}\n  e: {image: 'x:1'}\nY\n"), 0o755)
+	for compose, want := range map[bool]string{true: "c d e", false: "b c d e"} { // other tools always pull
+		m, err := Engine{cli: cli, compose: []string{cli}, v2: compose}.Model(t.Context(), Project{Dir: dir, Root: dir})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, s := range m.Services {
+			if ref, _ := s.Tag([]Container{{Image: s.Image}}); ref != "" {
+				got = append(got, s.Name)
+			}
+		}
+		if strings.Join(got, " ") != want {
+			t.Errorf("Compose v2 %v: checks %v, want %s", compose, got, want)
+		}
+	}
+}

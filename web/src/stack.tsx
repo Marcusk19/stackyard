@@ -5,6 +5,7 @@ import { dirty, merge, saveOrder, toDisk, type Draft, type Drafts } from './draf
 import { Editor } from './editor.tsx'
 import { ServiceFormView } from './form.tsx'
 import { useReload } from './reload.ts'
+import { checks, outdated } from './updates.ts'
 import { ago, Badge, ContainerState, Dialog, Menu, Notice, StackStatus } from './ui.tsx'
 import { read } from './yamledit.ts'
 
@@ -30,6 +31,7 @@ export function StackPage({ id, tab, engines, version, startedJob, onChanged, dr
   const [confirm, setConfirm] = useState<'down' | 'remove' | null>(null)
   const [selected, setSelected] = useState('')
   const [saving, setSaving] = useState(false)
+  const [checking, setChecking] = useState(false)
   const [problem, setProblem] = useState<Problem | null>(null)
 
   // The ref is the newest text, so quick edits never build on an old render.
@@ -59,6 +61,8 @@ export function StackPage({ id, tab, engines, version, startedJob, onChanged, dr
   if (!stack) return loadError ? <Notice>{loadError}</Notice> : <p class="muted">Loading…</p>
 
   const busy = stack.job?.state === 'running' || stack.status === 'clash' || stack.status === 'outside'
+  const update = outdated(stack.services)
+  const deployFirst = stack.pending && !update // only a pull fetches an update
   const unsaved = Object.values(drafts).some(dirty)
 
   const run = async (action: Action, services: string[] = []) => {
@@ -68,6 +72,13 @@ export function StackPage({ id, tab, engines, version, startedJob, onChanged, dr
       setView({ kind: 'job', id: job.id }); setError('')
       onChanged()
     } catch (e) { setError((e as Error).message) }
+  }
+
+  const checkUpdates = async () => {
+    setChecking(true); setError('')
+    location.hash = `#/stack/${id}/services` // where the result shows
+    try { await api.checkUpdates(id); await load() } catch (e) { setError((e as Error).message) }
+    setChecking(false)
   }
 
   const setText = (name: string, text: string) => {
@@ -129,10 +140,12 @@ export function StackPage({ id, tab, engines, version, startedJob, onChanged, dr
           <div class="path">{stack.dir}</div>
         </div>
         <StackStatus stack={stack} />
+        {update && <Badge tone="new" title="Pull and redeploy to use the newer image">Update available</Badge>}
         <span class="grow" />
-        <button class={stack.pending ? 'primary' : ''} disabled={busy} onClick={() => run('deploy')}>Deploy</button>
-        <button class={stack.pending ? '' : 'primary'} disabled={busy} onClick={() => run('redeploy')}>Pull and redeploy</button>
+        <button class={deployFirst ? 'primary' : ''} disabled={busy} onClick={() => run('deploy')}>Deploy</button>
+        <button class={deployFirst ? '' : 'primary'} disabled={busy} onClick={() => run('redeploy')}>Pull and redeploy</button>
         <Menu label="More">
+          <button disabled={checking || !stack.services.some(s => s.update)} title="Asks the registry about every deployed image that has a tag" onClick={checkUpdates}>Check for updates</button>
           <button disabled={busy} onClick={() => run('pull')}>Pull images only</button>
           <button disabled={busy} onClick={() => run('restart')}>Restart</button>
           <button disabled={busy} onClick={() => run('stop')}>Stop</button>
@@ -162,7 +175,7 @@ export function StackPage({ id, tab, engines, version, startedJob, onChanged, dr
       {stack.status === 'outside'
         ? <p class="muted">Stackyard does not read, change or run it. Put all of its files inside the stacks folder, or choose More, then Remove from dashboard.</p>
         : tab === 'services'
-        ? <Services stack={stack} busy={busy} onRun={run} onConfigure={configure} logsOf={view?.kind === 'logs' ? view.container.id : ''} onLogs={container => setView({ kind: 'logs', container })} />
+        ? <Services stack={stack} busy={busy} checking={checking} onRun={run} onConfigure={configure} logsOf={view?.kind === 'logs' ? view.container.id : ''} onLogs={container => setView({ kind: 'logs', container })} />
         : <Configure stack={stack} id={id} drafts={drafts} selected={selected} onSelect={setSelected} saving={saving} problem={problem} busy={busy}
             getText={name => latest.current[name].text} onText={setText} onSave={save} onDiscard={discard} onOverwrite={overwrite}
             onSaveAndDeploy={async () => { if (await save()) await run('deploy') }} />}
@@ -195,9 +208,10 @@ function why(s: Service): string {
   return reasons.join(' ')
 }
 
-function Services({ stack, busy, onRun, onConfigure, logsOf, onLogs }: {
-  stack: Stack; busy: boolean; onRun: (a: Action, s: string[]) => void; onConfigure: (s: string) => void; logsOf: string; onLogs: (c: Container) => void
+function Services({ stack, busy, checking, onRun, onConfigure, logsOf, onLogs }: {
+  stack: Stack; busy: boolean; checking: boolean; onRun: (a: Action, s: string[]) => void; onConfigure: (s: string) => void; logsOf: string; onLogs: (c: Container) => void
 }) {
+  const { since, failed } = checks(stack.services)
   if (stack.status === 'invalid' && !stack.leftovers.length) return <p><a href={`#/stack/${stack.id}/configure`}>Open the configuration</a> to fix it.</p>
   return (
     <>
@@ -208,9 +222,10 @@ function Services({ stack, busy, onRun, onConfigure, logsOf, onLogs }: {
               <h2>{s.name}</h2>
               <code>{s.image || (s.build ? 'Built from a Dockerfile' : 'No image')}</code>
               {(s.drift || s.newImage) && <Badge tone="warn" title={why(s)}>{s.drift === 'file' ? 'Files edited' : s.newImage && !s.drift ? 'New image ready' : 'Config changed'}</Badge>}
+              {s.update?.state === 'available' && <Badge tone="new" title="The registry has a newer image under this tag. Pull and redeploy to use it.">Update available</Badge>}
               <span class="grow" />
               <button onClick={() => onConfigure(s.name)}>Configure</button>
-              <button disabled={busy} onClick={() => onRun('redeploy', [s.name])}>Pull and redeploy</button>
+              <button class={s.update?.state === 'available' ? 'primary' : ''} disabled={busy} onClick={() => onRun('redeploy', [s.name])}>Pull and redeploy</button>
               {s.containers.length > 0 && <button disabled={busy} onClick={() => onRun('restart', [s.name])}>Restart</button>}
             </div>
             {s.containers.map(c => <ContainerRow key={c.id} c={c} open={c.id === logsOf} onLogs={onLogs} />)}
@@ -218,6 +233,12 @@ function Services({ stack, busy, onRun, onConfigure, logsOf, onLogs }: {
           </article>
         ))}
       </div>}
+      {checking ? <p class="muted" role="status">Checking for newer images…</p> : (since || failed.length > 0) && (
+        <div class="muted">
+          {since && <p>Checked for newer images {Date.now() - Date.parse(since) < 60_000 ? 'just now' : `${ago(since)} ago`}.</p>}
+          {failed.map(f => <p key={f}>{f}</p>)}
+        </div>
+      )}
       {stack.leftovers.length > 0 && (
         <section class="services leftovers">
           <article>
