@@ -12,6 +12,7 @@ What a user can do in Stackyard, and how to prove each still works. Start with [
 | [Pull and redeploy](pull-and-redeploy.md) | image pulls, redeploys, anything in `internal/compose` |
 | [Run actions](run-actions.md) | deploy, restart, stop, take down, cancel, profiles, jobs |
 | [Job output and logs](output-and-logs.md) | the bottom panel or streaming |
+| [Images](images.md) | the Images page or how disk use is measured |
 | [Engines](engines.md) | engine detection, switching, an engine that is down |
 | [Run as a container](container.md) | the Dockerfile, `compose.yaml`, self-protection |
 | [Access](access.md) | the login page, sessions, the guessing limit, listen address or request checks |
