@@ -13,6 +13,7 @@ import (
 
 	"github.com/Marcusk19/stackyard/internal/compose"
 	"github.com/Marcusk19/stackyard/internal/jobs"
+	"github.com/Marcusk19/stackyard/internal/registry"
 	"github.com/Marcusk19/stackyard/internal/stack"
 )
 
@@ -30,6 +31,10 @@ type serviceView struct {
 	Containers []compose.Container `json:"containers"`
 	Drift      Drift               `json:"drift"`
 	NewImage   bool                `json:"newImage"`
+
+	// Update says whether the registry has an image that this machine does not.
+	// It is nil for a service without a tag to check, and in lists of stacks.
+	Update *registry.Status `json:"update"`
 }
 
 type stackView struct {
@@ -201,6 +206,18 @@ func (s *Server) view(ctx context.Context, st stack.Stack, snaps map[string]snap
 		v.Status = "running"
 	}
 	return v
+}
+
+// addUpdates adds what is known about newer images. That can make the checker
+// ask a registry, so it is only for a stack that someone opened.
+func (s *Server) addUpdates(v *stackView) {
+	for i := range v.Services {
+		svc := &v.Services[i]
+		if ref, digests := svc.Tag(svc.Containers); ref != "" {
+			status := s.updates.Look(ref, digests)
+			svc.Update = &status
+		}
+	}
 }
 
 // otherOwner returns the folder of another stack that already uses this
