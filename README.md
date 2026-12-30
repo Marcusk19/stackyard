@@ -76,3 +76,7 @@ To work on Stackyard itself:
 cd web && npm install && npm test && npm run build    # commit the rebuilt web/dist
 go test ./...
 ```
+
+## License
+
+[MIT](LICENSE)
