@@ -60,6 +60,7 @@ type Container struct {
 	PodmanCompose bool `json:"-"`
 
 	imageID string
+	digests []string // of the local image under the same tag, as name@sha256:...
 }
 
 type inspected struct {
@@ -157,39 +158,67 @@ func (e Engine) containers(ctx context.Context) ([]Container, error) {
 
 	local := e.localImages(ctx, refs)
 	for i := range list {
-		if id := local[fullRef(list[i].Image)]; id != "" && id != list[i].imageID {
-			list[i].NewImage = true
-		}
+		img := local[fullRef(list[i].Image)]
+		list[i].NewImage = img.id != "" && img.id != list[i].imageID
+		list[i].digests = img.digests
 	}
 	return list, nil
 }
 
-// localImages maps full image references to local image IDs. Missing images are left out.
-func (e Engine) localImages(ctx context.Context, refs []string) map[string]string {
-	ids := map[string]string{}
+type localImage struct {
+	id      string
+	digests []string
+}
+
+// localImages maps full image references to local images. Missing images are left out.
+func (e Engine) localImages(ctx context.Context, refs []string) map[string]localImage {
+	images := map[string]localImage{}
 	if len(refs) == 0 {
-		return ids
+		return images
 	}
 	out, _ := output(ctx, "", nil, append([]string{e.cli, "image", "inspect"}, refs...)...)
 	var raw []struct {
-		ID       string `json:"Id"`
-		RepoTags []string
+		ID          string `json:"Id"`
+		RepoTags    []string
+		RepoDigests []string
 	}
 	if json.Unmarshal(out, &raw) != nil {
-		return ids
+		return images
 	}
 	for _, r := range raw {
 		for _, t := range r.RepoTags {
-			ids[fullRef(t)] = trimID(r.ID)
+			images[fullRef(t)] = localImage{trimID(r.ID), r.RepoDigests}
 		}
 	}
 	// Podman files images built here under localhost/, but finds them without it.
-	for ref, id := range ids {
-		if short, ok := strings.CutPrefix(ref, "localhost/"); ok && ids[fullRef(short)] == "" {
-			ids[fullRef(short)] = id
+	for ref, img := range images {
+		if short, ok := strings.CutPrefix(ref, "localhost/"); ok && images[fullRef(short)].id == "" {
+			images[fullRef(short)] = img
 		}
 	}
-	return ids
+	return images
+}
+
+// Tag returns the image tag, in full, that a pull would fetch again for a
+// deployed service, and the digests its registry had for the image that is on
+// this machine under that tag. The tag is "" when a pull would fetch nothing.
+func (s Service) Tag(containers []Container) (ref string, digests []string) {
+	ref = fullRef(s.Image)
+	if s.Image == "" || s.Build || s.noPull || s.keeps || strings.Contains(ref, "@") || strings.HasPrefix(ref, "localhost/") {
+		return "", nil
+	}
+	i := slices.IndexFunc(containers, func(c Container) bool { return fullRef(c.Image) == ref })
+	if i < 0 {
+		return "", nil // deploying comes first
+	}
+	repo := ref[:strings.LastIndex(ref, ":")]
+	for _, d := range containers[i].digests {
+		if name, digest, ok := strings.Cut(fullRef(d), "@"); ok && name == repo {
+			digests = append(digests, digest)
+		}
+	}
+	slices.Sort(digests)
+	return ref, digests
 }
 
 func trimID(id string) string { return strings.TrimPrefix(id, "sha256:") }

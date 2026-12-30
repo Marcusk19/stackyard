@@ -39,6 +39,7 @@ type Service struct {
 
 	needs   []string // services started along with this one
 	noPull  bool
+	keeps   bool // a pull skips the image once it is here
 	noStart bool
 }
 
@@ -128,6 +129,7 @@ func (e Engine) Model(ctx context.Context, p Project) (Model, error) {
 			Refers:  refers(s.NetworkMode) || refers(s.Pid) || refers(s.Ipc) || len(s.VolumesFrom) > 0,
 			needs:   append(names(s.DependsOn), linked(s.Links)...),
 			noPull:  s.PullPolicy == "never" || s.PullPolicy == "build",
+			keeps:   e.v2 && (s.PullPolicy == "missing" || s.PullPolicy == "if_not_present") && !strings.HasSuffix(fullRef(s.Image), ":latest"),
 			noStart: zero(s.Scale) || zero(s.Deploy.Replicas),
 		})
 	}
@@ -403,12 +405,12 @@ func (e Engine) pullImages(ctx context.Context, p Project, targets []Service, al
 			refs = append(refs, ref)
 		}
 	}
-	local := map[string]string{}
+	local := map[string]localImage{}
 	if !always {
 		local = e.localImages(ctx, refs)
 	}
 	for _, ref := range refs {
-		if local[fullRef(ref)] != "" {
+		if local[fullRef(ref)].id != "" {
 			continue
 		}
 		if err := echo(ctx, p.Dir, w, []string{e.cli, "pull", ref}); err != nil {
