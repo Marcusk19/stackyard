@@ -23,6 +23,7 @@ This machine runs the user's real containers, and **Add stack** offers them unde
 RUN=$($S/start.sh)                          # first engine that answers
 RUN=$($S/start.sh --engine podman)  # or a specific one
 RUN=$($S/start.sh --password s3cret)        # password mode
+RUN=$($S/start.sh --limit)                  # only allows stacks in the run's own stacks folder
 ```
 
 It builds the current tree in a scratch folder, starts it on a free port with an empty data file, waits until the API answers and prints the run ID. Runs are isolated, so several can go at once.

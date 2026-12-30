@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -36,7 +37,7 @@ type stackView struct {
 	Name      string              `json:"name"`
 	Root      string              `json:"root"`    // what ./ means in the compose files
 	Visible   string              `json:"visible"` // the top folder of the host that we can see
-	Status    string              `json:"status"`  // running, partial, stopped, down, invalid, clash, unknown
+	Status    string              `json:"status"`  // running, partial, stopped, down, invalid, outside, clash, unknown
 	Running   int                 `json:"running"`
 	Total     int                 `json:"total"`
 	Pending   bool                `json:"pending"` // a deploy would change something
@@ -118,6 +119,10 @@ func (s *Server) view(ctx context.Context, st stack.Stack, snaps map[string]snap
 	if j := s.jobs.Latest(st.ID); j != nil {
 		info := j.Info()
 		v.Job = &info
+	}
+	if errors.Is(err, stack.ErrOutside) {
+		v.Status, v.Error = "outside", err.Error()
+		return v
 	}
 	e, ok := s.engine(st.Engine)
 	if !ok {
@@ -311,7 +316,7 @@ func (s *Server) suggestions(ctx context.Context) []suggestion {
 			if sg.Dir == "" || slices.ContainsFunc(out, same) || slices.ContainsFunc(known, registered) {
 				continue
 			}
-			if _, err := (stack.Stack{Dir: sg.Dir, Files: sg.Files}).ReadFiles(); err != nil || !allExist(sg) {
+			if _, err := s.registry.Bound(stack.Stack{Dir: sg.Dir, Files: sg.Files}).ReadFiles(); err != nil || !allExist(sg) {
 				continue
 			}
 			out = append(out, sg)

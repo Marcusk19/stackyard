@@ -24,6 +24,7 @@ var (
 	ErrConflict = errors.New("the file changed on disk since you opened it")
 	ErrNoFile   = errors.New("not one of this stack's files")
 	ErrNotText  = errors.New("this file is not UTF-8 text, so editing it here would damage it")
+	ErrOutside  = errors.New("outside the stacks folder")
 )
 
 // Stack points at a compose project on disk. Files and Project stay empty
@@ -34,6 +35,8 @@ type Stack struct {
 	Dir     string   `json:"dir"`
 	Files   []string `json:"files,omitempty"`
 	Project string   `json:"project,omitempty"`
+
+	limit string
 }
 
 // File is one editable file. An empty Revision means it does not exist yet.
@@ -53,12 +56,9 @@ var overrideNames = []string{"compose.override.yaml", "compose.override.yml", "d
 
 // Discover returns the compose files a compose tool would load from dir.
 func Discover(dir string) []string {
-	if list, ok := dotenv.Lookup(dir, "COMPOSE_FILE"); ok && list != "" {
-		sep, _ := dotenv.Lookup(dir, "COMPOSE_PATH_SEPARATOR")
-		if sep == "" {
-			sep = string(filepath.ListSeparator)
-		}
-		return strings.Split(list, sep)
+	env, _ := os.ReadFile(filepath.Join(dir, EnvFile))
+	if names := composeFilesInEnv(string(env)); names != nil {
+		return names
 	}
 	var found []string
 	for _, names := range [][]string{baseNames, overrideNames} {
@@ -75,8 +75,25 @@ func Discover(dir string) []string {
 	return found
 }
 
-// ComposeFiles returns absolute paths of the stack's compose files, in merge order.
+func composeFilesInEnv(env string) []string {
+	list, _ := dotenv.Value(env, "COMPOSE_FILE")
+	if list == "" {
+		return nil
+	}
+	sep, _ := dotenv.Value(env, "COMPOSE_PATH_SEPARATOR")
+	if sep == "" {
+		sep = string(filepath.ListSeparator)
+	}
+	return strings.Split(list, sep)
+}
+
+// ComposeFiles returns absolute paths of the stack's compose files, in merge
+// order. It fails with ErrOutside when any part of the stack is out of bounds,
+// so nothing can read, check or run such a stack.
 func (s Stack) ComposeFiles() ([]string, error) {
+	if err := s.checkInside(s.Dir, s.abs(EnvFile)); err != nil {
+		return nil, err
+	}
 	names := s.Files
 	if len(names) == 0 {
 		names = Discover(s.Dir)
@@ -84,16 +101,70 @@ func (s Stack) ComposeFiles() ([]string, error) {
 	if len(names) == 0 {
 		return nil, fmt.Errorf("no compose file in %s", s.Dir)
 	}
+	return s.allowedPaths(names)
+}
+
+func (s Stack) allowedPaths(names []string) ([]string, error) {
 	paths := make([]string, len(names))
 	for i, n := range names {
 		paths[i] = s.abs(n)
 	}
+	if err := s.checkInside(paths...); err != nil {
+		return nil, err
+	}
+	if len(s.Files) == 0 {
+		// The compose tool takes the first file's folder as the project's, and
+		// reads a .env there too.
+		root := filepath.Dir(paths[0])
+		if err := s.checkInside(root, filepath.Join(root, EnvFile)); err != nil {
+			return nil, err
+		}
+	}
 	return paths, nil
+}
+
+func (s Stack) checkInside(paths ...string) error {
+	if s.limit == "" {
+		return nil
+	}
+	top, err := filepath.EvalSymlinks(s.limit)
+	if err != nil {
+		return fmt.Errorf("cannot tell what is %w: %v", ErrOutside, err)
+	}
+	for _, p := range paths {
+		real, err := resolveMaybeMissing(p)
+		if err != nil {
+			return fmt.Errorf("cannot tell whether %s is %w: %v", p, ErrOutside, err)
+		}
+		if rel, err := filepath.Rel(top, real); err == nil && filepath.IsLocal(rel) {
+			continue
+		}
+		if real != p {
+			p += " leads to " + real + ", which"
+		}
+		return fmt.Errorf("%s is %w %s", p, ErrOutside, s.limit)
+	}
+	return nil
+}
+
+func resolveMaybeMissing(path string) (string, error) {
+	real, err := filepath.EvalSymlinks(path)
+	if !errors.Is(err, os.ErrNotExist) {
+		return real, err
+	}
+	if _, lstatErr := os.Lstat(path); lstatErr == nil {
+		return "", err
+	}
+	parent, err := resolveMaybeMissing(filepath.Dir(path))
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(parent, filepath.Base(path)), nil
 }
 
 func (s Stack) abs(name string) string {
 	if filepath.IsAbs(name) {
-		return name
+		return filepath.Clean(name)
 	}
 	return filepath.Join(s.Dir, name)
 }
@@ -101,7 +172,8 @@ func (s Stack) abs(name string) string {
 // Path maps a client-supplied name to a path, only for files the stack owns.
 func (s Stack) Path(name string) (string, error) {
 	if name == EnvFile {
-		return s.abs(name), nil
+		p := s.abs(name)
+		return p, s.checkInside(s.Dir, p)
 	}
 	files, err := s.ComposeFiles()
 	if err != nil {
@@ -166,6 +238,13 @@ func (s Stack) WriteFile(name, content, rev string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if name == EnvFile && len(s.Files) == 0 {
+		if names := composeFilesInEnv(content); names != nil {
+			if _, err := s.allowedPaths(names); err != nil {
+				return "", err
+			}
+		}
+	}
 	writeMu.Lock()
 	defer writeMu.Unlock()
 
@@ -225,6 +304,7 @@ func writeAtomic(path string, b []byte, mode os.FileMode, old os.FileInfo) error
 type Registry struct {
 	mu     sync.Mutex
 	path   string
+	limit  string
 	stacks []Stack
 }
 
@@ -244,10 +324,25 @@ func Open(path string) (*Registry, error) {
 	return r, nil
 }
 
+// Limit keeps every stack inside one folder, or anywhere if dir is empty. Saved
+// stacks outside it stay in the list, but fail with ErrOutside when used.
+func (r *Registry) Limit(dir string) { r.limit = dir }
+
+// Bound returns s with the registry's limit. A stack that does not come from
+// the registry has no limit until it went through here.
+func (r *Registry) Bound(s Stack) Stack {
+	s.limit = r.limit
+	return s
+}
+
 func (r *Registry) List() []Stack {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return slices.Clone(r.stacks)
+	list := slices.Clone(r.stacks)
+	for i := range list {
+		list[i] = r.Bound(list[i])
+	}
+	return list
 }
 
 func (r *Registry) Get(id string) (Stack, error) {
@@ -255,7 +350,7 @@ func (r *Registry) Get(id string) (Stack, error) {
 	defer r.mu.Unlock()
 	for _, s := range r.stacks {
 		if s.ID == id {
-			return s, nil
+			return r.Bound(s), nil
 		}
 	}
 	return Stack{}, ErrNotFound
@@ -266,6 +361,7 @@ func (r *Registry) Add(s Stack) (Stack, error) {
 	if !filepath.IsAbs(s.Dir) {
 		return Stack{}, errors.New("the directory must be an absolute path")
 	}
+	s = r.Bound(s)
 	s.Dir = filepath.Clean(s.Dir)
 	files, err := s.ComposeFiles()
 	if err != nil {

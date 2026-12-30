@@ -135,9 +135,9 @@ function Overview({ stacks, engines, onAdd, onRun }: { stacks: Stack[]; engines:
               <tr key={s.id}>
                 <td><a class="strong" href={`#/stack/${s.id}/services`}>{s.name}</a><div class="path">{s.dir}</div></td>
                 <td><StackStatus stack={s} /> {s.pending && <Badge tone="warn" title="Deploying would change something">Changes</Badge>}</td>
-                <td class="num">{['invalid', 'clash', 'unknown'].includes(s.status) ? '–' : `${s.running} of ${s.total}`}</td>
+                <td class="num">{['invalid', 'outside', 'clash', 'unknown'].includes(s.status) ? '–' : `${s.running} of ${s.total}`}</td>
                 <td>{engines.find(e => e.id === s.engine)?.label ?? s.engine}</td>
-                <td class="right"><button disabled={s.job?.state === 'running' || s.status === 'invalid' || s.status === 'clash'} onClick={() => onRun(s.id, 'redeploy')}>Pull and redeploy</button></td>
+                <td class="right"><button disabled={s.job?.state === 'running' || ['invalid', 'outside', 'clash'].includes(s.status)} onClick={() => onRun(s.id, 'redeploy')}>Pull and redeploy</button></td>
               </tr>
             ))}
           </tbody>

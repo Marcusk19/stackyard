@@ -6,7 +6,7 @@ The dashboard shows for every stack whether it runs, whether a deploy would chan
 
 - `status-overview` lists every stack on "All stacks" with status, container count and engine.
 - `status-sidebar` shows the same name and badges in the sidebar on every page.
-- `status-badges` are Running, Partly running, Stopped, Not deployed, Config error, Name in use and Engine unreachable.
+- `status-badges` are Running, Partly running, Stopped, Not deployed, Config error, Not allowed (see [Add and remove stacks](add-stack.md)), Name in use and Engine unreachable.
 - `status-live` updates open pages when containers change outside the app.
 - `status-config-changed` marks a service "Config changed" when its config differs from its container.
 - `status-files-edited` marks services "Files edited" on engines that cannot compare configs, such as nerdctl. No tested engine does this, so there are no steps for it.

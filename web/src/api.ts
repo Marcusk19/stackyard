@@ -14,7 +14,7 @@ export type JobState = 'running' | 'succeeded' | 'failed' | 'canceled'
 export interface Job {
   id: number; action: Action; services: string[] | null; state: JobState; error?: string; started: string; finished?: string
 }
-export type Status = 'running' | 'partial' | 'stopped' | 'down' | 'invalid' | 'clash' | 'unknown'
+export type Status = 'running' | 'partial' | 'stopped' | 'down' | 'invalid' | 'outside' | 'clash' | 'unknown'
 export interface Stack {
   id: string; engine: string; dir: string; root: string; visible: string; name: string; status: Status; running: number; total: number
   pending: boolean; error: string; services: Service[]; leftovers: Container[]; job: Job | null

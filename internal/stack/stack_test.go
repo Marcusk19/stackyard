@@ -140,3 +140,228 @@ func TestNonTextFileIsNotEditable(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+func limitedRegistry(t *testing.T) (r *Registry, top, out string) {
+	t.Helper()
+	base := t.TempDir()
+	top, out = filepath.Join(base, "stacks"), filepath.Join(base, "stacks-old")
+	for _, dir := range []string{filepath.Join(top, "app"), filepath.Join(out, "app")} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		write(t, filepath.Join(dir, "compose.yaml"), "services: {}\n")
+	}
+	r, err := Open(filepath.Join(base, "s.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Limit(top)
+	return r, top, out
+}
+
+func link(t *testing.T, to, at string) {
+	t.Helper()
+	if err := os.Symlink(to, at); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestStacksStayInsideTheStacksFolder(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		setup func(t *testing.T, top, out string) Stack
+		ok    bool
+	}{
+		{"a normal stack", func(t *testing.T, top, out string) Stack {
+			return Stack{Dir: top + "/app"}
+		}, true},
+		{"the stacks folder itself", func(t *testing.T, top, out string) Stack {
+			write(t, top+"/compose.yaml", "")
+			return Stack{Dir: top}
+		}, true},
+		{"a name that only starts with dots", func(t *testing.T, top, out string) Stack {
+			os.Rename(top+"/app", top+"/..app")
+			return Stack{Dir: top + "/..app"}
+		}, true},
+		{"links that stay inside", func(t *testing.T, top, out string) Stack {
+			link(t, "app", top+"/alias")
+			write(t, top+"/shared.yaml", "")
+			link(t, "../shared.yaml", top+"/app/compose.override.yaml")
+			return Stack{Dir: top + "/alias"}
+		}, true},
+		{"a sibling with the same prefix", func(t *testing.T, top, out string) Stack {
+			return Stack{Dir: out + "/app"}
+		}, false},
+		{"a file by absolute path", func(t *testing.T, top, out string) Stack {
+			return Stack{Dir: top + "/app", Files: []string{out + "/app/compose.yaml"}}
+		}, false},
+		{"a file through ..", func(t *testing.T, top, out string) Stack {
+			return Stack{Dir: top + "/app", Files: []string{"compose.yaml", "../../stacks-old/app/compose.yaml"}}
+		}, false},
+		{"a folder through ..", func(t *testing.T, top, out string) Stack {
+			return Stack{Dir: top + "/../stacks-old/app"}
+		}, false},
+		{"a linked file", func(t *testing.T, top, out string) Stack {
+			link(t, out+"/app/compose.yaml", top+"/app/compose.override.yaml")
+			return Stack{Dir: top + "/app"}
+		}, false},
+		{"a linked folder", func(t *testing.T, top, out string) Stack {
+			link(t, out+"/app", top+"/linked")
+			return Stack{Dir: top + "/linked"}
+		}, false},
+		{"a linked .env", func(t *testing.T, top, out string) Stack {
+			write(t, out+"/secret", "A=1\n")
+			link(t, out+"/secret", top+"/app/.env")
+			return Stack{Dir: top + "/app"}
+		}, false},
+		{"a .env linked to a missing file", func(t *testing.T, top, out string) Stack {
+			link(t, out+"/later", top+"/app/.env")
+			return Stack{Dir: top + "/app"}
+		}, false},
+		{"links in a circle", func(t *testing.T, top, out string) Stack {
+			link(t, ".env", top+"/app/.env")
+			return Stack{Dir: top + "/app"}
+		}, false},
+		{"a circle through a missing folder", func(t *testing.T, top, out string) Stack {
+			link(t, "missing/../.env", top+"/app/.env")
+			return Stack{Dir: top + "/app"}
+		}, false},
+		{"COMPOSE_FILE", func(t *testing.T, top, out string) Stack {
+			write(t, top+"/app/.env", "COMPOSE_FILE=compose.yaml:"+out+"/app/compose.yaml\n")
+			return Stack{Dir: top + "/app"}
+		}, false},
+		{"COMPOSE_FILE with a project folder outside", func(t *testing.T, top, out string) Stack {
+			link(t, top+"/app/compose.yaml", out+"/back.yaml")
+			write(t, top+"/app/.env", "COMPOSE_FILE="+out+"/back.yaml\n")
+			return Stack{Dir: top + "/app"}
+		}, false},
+		{"a linked .env in the project folder", func(t *testing.T, top, out string) Stack {
+			os.Mkdir(top+"/app/sub", 0o755)
+			write(t, top+"/app/sub/compose.yaml", "")
+			write(t, out+"/secret", "A=1\n")
+			link(t, out+"/secret", top+"/app/sub/.env")
+			write(t, top+"/app/.env", "COMPOSE_FILE=sub/compose.yaml\n")
+			return Stack{Dir: top + "/app"}
+		}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r, top, out := limitedRegistry(t)
+			s := tc.setup(t, top, out)
+			free, err := Open(filepath.Join(t.TempDir(), "s.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for limit, r := range map[bool]*Registry{false: free, true: r} {
+				want := tc.ok || !limit
+				_, err := r.Add(s)
+				if want != (err == nil) || !want && !errors.Is(err, ErrOutside) {
+					t.Errorf("limit %v: add: got %v", limit, err)
+				}
+				if _, err := r.Bound(s).ReadFiles(); want != (err == nil) || !want && !errors.Is(err, ErrOutside) {
+					t.Errorf("limit %v: read: got %v", limit, err)
+				}
+			}
+		})
+	}
+}
+
+func TestASavedStackOutsideIsRefusedButRemovable(t *testing.T) {
+	r, top, out := limitedRegistry(t)
+	r.Limit("")
+	bad, err := r.Add(Stack{Dir: out + "/app"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	good, err := r.Add(Stack{Dir: top + "/app"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err = Open(r.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Limit(top)
+	if list := r.List(); len(list) != 2 {
+		t.Fatalf("list: %v", list)
+	}
+	for _, s := range r.List() {
+		if _, err := s.ComposeFiles(); errors.Is(err, ErrOutside) != (s.ID == bad.ID) {
+			t.Errorf("%s: got %v", s.Dir, err)
+		}
+	}
+	bad, _ = r.Get(bad.ID)
+	for _, name := range []string{"compose.yaml", EnvFile} {
+		if _, err := bad.WriteFile(name, "mine", ""); !errors.Is(err, ErrOutside) {
+			t.Errorf("write %s: got %v", name, err)
+		}
+	}
+	if err := r.Remove(bad.ID); err != nil || len(r.List()) != 1 || r.List()[0].ID != good.ID {
+		t.Errorf("remove: %v, left %v", err, r.List())
+	}
+}
+
+func TestLimitedWrites(t *testing.T) {
+	r, top, out := limitedRegistry(t)
+	s, err := r.Add(Stack{Dir: top + "/app"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.WriteFile(EnvFile, "COMPOSE_FILE="+out+"/app/compose.yaml\n", ""); !errors.Is(err, ErrOutside) {
+		t.Errorf("COMPOSE_FILE: got %v", err)
+	}
+	rev, err := s.WriteFile(EnvFile, "A=1\n", "")
+	if err != nil {
+		t.Fatalf("new .env: %v", err)
+	}
+	if _, err := s.WriteFile("compose.yaml", "mine\n", revision([]byte("services: {}\n"))); err != nil {
+		t.Errorf("compose file: %v", err)
+	}
+	write(t, out+"/secret", "A=1\n")
+	os.Remove(top + "/app/.env")
+	link(t, out+"/secret", top+"/app/.env")
+	if _, err := s.WriteFile(EnvFile, "A=2\n", rev); !errors.Is(err, ErrOutside) {
+		t.Errorf("linked .env: got %v", err)
+	}
+	if b, _ := os.ReadFile(out + "/secret"); string(b) != "A=1\n" {
+		t.Errorf("the outside file now holds %q", b)
+	}
+}
+
+// The kernel follows a link before "..", while cleaning a path drops both.
+func TestDotsAfterALinkDoNotLeadOut(t *testing.T) {
+	r, top, out := limitedRegistry(t)
+	link(t, out+"/app", top+"/app/out")
+	write(t, top+"/app/.env", "COMPOSE_FILE=compose.yaml:"+top+"/app/out/../new.yaml\n")
+	s := r.Bound(Stack{Dir: top + "/app"})
+	if _, err := s.WriteFile(top+"/app/out/../new.yaml", "x", ""); err != nil {
+		t.Error(err)
+	}
+	if _, err := os.Stat(out + "/new.yaml"); err == nil {
+		t.Error("wrote outside")
+	}
+	if _, err := os.Stat(top + "/app/new.yaml"); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestStacksFolderCanBeALink(t *testing.T) {
+	r, top, out := limitedRegistry(t)
+	alias := filepath.Join(t.TempDir(), "alias")
+	link(t, top, alias)
+	r.Limit(alias)
+	for dir, want := range map[string]bool{alias + "/app": true, top + "/app": true, out + "/app": false} {
+		if _, err := r.Bound(Stack{Dir: dir}).ComposeFiles(); want != (err == nil) {
+			t.Errorf("%s: got %v", dir, err)
+		}
+	}
+}
+
+func TestMissingStacksFolderAllowsNothing(t *testing.T) {
+	r, top, _ := limitedRegistry(t)
+	r.Limit(top + "/gone")
+	for _, dir := range []string{top + "/app", top + "/gone/app"} {
+		if _, err := r.Bound(Stack{Dir: dir}).ComposeFiles(); !errors.Is(err, ErrOutside) {
+			t.Errorf("%s: got %v", dir, err)
+		}
+	}
+}

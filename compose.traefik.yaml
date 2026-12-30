@@ -1,0 +1,15 @@
+services:
+  stackyard:
+    # Docker Compose before 2.24.4 ignores !override and keeps the public port, without a warning.
+    ports: !override
+      - "127.0.0.1:${STACKYARD_PORT:-8420}:8420"
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.stackyard.rule: Host(`${STACKYARD_HOST:?Set STACKYARD_HOST in .env}`)
+      traefik.http.routers.stackyard.entrypoints: ${TRAEFIK_ENTRYPOINT:-web-secure}
+      traefik.http.routers.stackyard.tls: "true"
+      traefik.http.routers.stackyard.tls.certresolver: ${TRAEFIK_CERTRESOLVER:-myresolver}
+      traefik.http.routers.stackyard.middlewares: stackyard-allowlist
+      traefik.http.services.stackyard.loadbalancer.server.port: "8420"
+      # Checks the address that connects to Traefik and ignores X-Forwarded-For.
+      traefik.http.middlewares.stackyard-allowlist.ipallowlist.sourcerange: ${STACKYARD_ALLOWED_NETWORKS:?Set STACKYARD_ALLOWED_NETWORKS in .env}
