@@ -30,6 +30,9 @@ export interface DiskFile { name: string; content: string; revision: string; pro
 export type Action = 'deploy' | 'pull' | 'redeploy' | 'restart' | 'stop' | 'down' | 'cleanup'
 export interface Suggestion { engine: string; project: string; dir: string; files: string[] | null }
 export interface Folder { dir: string; parent: string; compose: boolean; unseen?: boolean; dirs: { name: string; path: string; compose: boolean }[] }
+export interface Image { id: string; names: string[]; size: number; created: string | null; containers: number }
+export interface ImageUsage { images: Image[]; total: number; unused: number }
+export interface EngineImages { engine: string; label: string; usage: ImageUsage | null; error: string }
 
 export class ApiError extends Error {
   status: number
@@ -102,6 +105,7 @@ export const api = {
   cancel: (id: string) => call<null>('DELETE', `${at(id)}/job`),
   suggestions: () => call<Suggestion[]>('GET', 'suggestions'),
   containerFolders: (id: string, container: string, dir: string) => call<Folder>('GET', `${at(id)}/folders/${encodeURIComponent(container)}?dir=${encodeURIComponent(dir)}`),
+  images: () => call<EngineImages[]>('GET', 'images'),
   browse: (dir: string) => call<Folder>('GET', `browse?dir=${encodeURIComponent(dir)}`),
 }
 

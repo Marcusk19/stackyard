@@ -4,16 +4,18 @@ import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
 import { AddStack } from './add.tsx'
 import { api, listen, logOut, session, type Action, type Engine, type Stack } from './api.ts'
 import { anyUnsaved, type Drafts } from './drafts.ts'
+import { ImagesPage } from './imagespage.tsx'
 import { Login } from './login.tsx'
 import { useReload } from './reload.ts'
 import { mustLogIn } from './session.ts'
 import { StackPage } from './stack.tsx'
 import { Badge, Dialog, Notice, StackStatus } from './ui.tsx'
 
-/** #/stack/<id>/<tab> */
+/** #/stack/<id>/<tab> or #/images */
 export function parseRoute(hash: string) {
   const [, page, id, tab] = hash.split('/')
-  return page === 'stack' && id ? { id, tab: tab === 'configure' ? 'configure' as const : 'services' as const } : null
+  if (page === 'images') return { page: 'images' as const }
+  return page === 'stack' && id ? { page: 'stack' as const, id, tab: tab === 'configure' ? 'configure' as const : 'services' as const } : null
 }
 
 function App({ canLogOut }: { canLogOut: boolean }) {
@@ -69,6 +71,7 @@ function App({ canLogOut }: { canLogOut: boolean }) {
   }
 
   const stacks = data?.stacks ?? []
+  const open = route?.page === 'stack' ? route : null
   return (
     <div class="layout" inert={loggingOut}>
       <nav class={route ? 'side has-page' : 'side'} aria-label="Stacks">
@@ -79,7 +82,7 @@ function App({ canLogOut }: { canLogOut: boolean }) {
         <ul>
           {stacks.map(s => (
             <li key={s.id}>
-              <a href={`#/stack/${s.id}/${route?.tab ?? 'services'}`} aria-current={route?.id === s.id ? 'page' : undefined}>
+              <a href={`#/stack/${s.id}/${open?.tab ?? 'services'}`} aria-current={open?.id === s.id ? 'page' : undefined}>
                 <span class="name">{s.name}</span>
                 <span class="marks">
                   {s.pending && <Badge tone="warn" title="Deploying would change something">Changes</Badge>}
@@ -90,13 +93,14 @@ function App({ canLogOut }: { canLogOut: boolean }) {
           ))}
         </ul>
         <button onClick={() => setAdding(true)} disabled={!data}>Add stack</button>
+        <a class="side-link" href="#/images" aria-current={route?.page === 'images' ? 'page' : undefined}>Images</a>
       </nav>
       <main>
         {offline && <Notice>{offline}</Notice>}
         {error && <Notice onClose={() => setError('')}>{error}</Notice>}
-        {route
-          ? <StackPage key={route.id} id={route.id} tab={route.tab} engines={data?.engines ?? []} version={version} startedJob={startedJob} onChanged={refresh}
-              drafts={drafts.current[route.id] ?? {}} setDrafts={d => { drafts.current[route.id] = d }} />
+        {route?.page === 'images' ? <ImagesPage /> : open
+          ? <StackPage key={open.id} id={open.id} tab={open.tab} engines={data?.engines ?? []} version={version} startedJob={startedJob} onChanged={refresh}
+              drafts={drafts.current[open.id] ?? {}} setDrafts={d => { drafts.current[open.id] = d }} />
           : data && <Overview stacks={stacks} engines={data.engines} onAdd={() => setAdding(true)} onRun={run} />}
       </main>
       {adding && data && <AddStack engines={data.engines} onClose={() => setAdding(false)} onAdded={id => { setAdding(false); refresh(); location.hash = `#/stack/${id}/services` }} />}
