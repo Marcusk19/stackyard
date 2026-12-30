@@ -15,6 +15,7 @@ interface Props {
 
 const errorTitle: Partial<Record<Stack['status'], string>> = {
   invalid: 'The compose tool rejects these files.',
+  outside: 'Stackyard only works with stacks inside the stacks folder.',
   clash: 'Another stack uses the same project name.',
   unknown: 'The container engine did not answer.',
 }
@@ -57,7 +58,7 @@ export function StackPage({ id, tab, engines, version, startedJob, onChanged, dr
 
   if (!stack) return loadError ? <Notice>{loadError}</Notice> : <p class="muted">Loading…</p>
 
-  const busy = stack.job?.state === 'running' || stack.status === 'clash'
+  const busy = stack.job?.state === 'running' || stack.status === 'clash' || stack.status === 'outside'
   const unsaved = Object.values(drafts).some(dirty)
 
   const run = async (action: Action, services: string[] = []) => {
@@ -158,7 +159,9 @@ export function StackPage({ id, tab, engines, version, startedJob, onChanged, dr
       {error && <Notice onClose={() => setError('')}>{error}</Notice>}
       {stack.error && <Notice><strong>{errorTitle[stack.status]}</strong><pre>{stack.error}</pre></Notice>}
 
-      {tab === 'services'
+      {stack.status === 'outside'
+        ? <p class="muted">Stackyard does not read, change or run it. Put all of its files inside the stacks folder, or choose More, then Remove from dashboard.</p>
+        : tab === 'services'
         ? <Services stack={stack} busy={busy} onRun={run} onConfigure={configure} logsOf={view?.kind === 'logs' ? view.container.id : ''} onLogs={container => setView({ kind: 'logs', container })} />
         : <Configure stack={stack} id={id} drafts={drafts} selected={selected} onSelect={setSelected} saving={saving} problem={problem} busy={busy}
             getText={name => latest.current[name].text} onText={setText} onSave={save} onDiscard={discard} onOverwrite={overwrite}

@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# start.sh [--engine docker|podman|nerdctl] [--password PW]
+# start.sh [--engine docker|podman|nerdctl] [--password PW] [--limit]
+# --limit sets -stacks to the folder where stack.sh writes its stacks.
 # Builds the current tree in a scratch folder and starts it on a free port.
 . "$(dirname "$0")/lib.sh"
-ENGINE=""; PASSWORD=""
+ENGINE=""; PASSWORD=""; LIMIT=""
 while [ $# -gt 0 ]; do case "$1" in
   --engine) ENGINE="${2:?}"; shift 2 ;;
   --password) PASSWORD="${2:?}"; shift 2 ;;
+  --limit) LIMIT=1; shift ;;
   *) die "unknown argument $1" ;;
 esac; done
 
@@ -34,7 +36,7 @@ diff -rq "$REPO/web/dist" "$WORK/src/web/dist" >/dev/null 2>&1 || echo "warning:
 (cd "$WORK/src" && go build -o "$WORK/stackyard" .) || die "the server does not build"
 
 PORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
-STACKYARD_PASSWORD="$PASSWORD" nohup "$WORK/stackyard" -listen "127.0.0.1:$PORT" -data "$WORK/stacks.json" >"$EVIDENCE/server.log" 2>&1 </dev/null &
+STACKYARD_PASSWORD="$PASSWORD" nohup "$WORK/stackyard" -listen "127.0.0.1:$PORT" -data "$WORK/stacks.json" ${LIMIT:+-stacks "$WORK/stacks"} >"$EVIDENCE/server.log" 2>&1 </dev/null &
 PID=$!
 URL="http://localhost:$PORT"
 {

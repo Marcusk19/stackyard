@@ -13,8 +13,13 @@ func Lookup(dir, key string) (string, bool) {
 	if err != nil {
 		return "", false
 	}
+	return Value(string(b), key)
+}
+
+// Value returns the value of key in the text of a .env file.
+func Value(text, key string) (string, bool) {
 	value, found := "", false
-	for line := range strings.Lines(string(b)) {
+	for line := range strings.Lines(text) {
 		line = strings.TrimPrefix(strings.TrimSpace(line), "export ")
 		k, v, ok := strings.Cut(line, "=")
 		if !ok || strings.TrimSpace(k) != key {

@@ -16,7 +16,7 @@ Open http://localhost:8420, choose **Add stack** and pick a folder.
 |---|---|---|
 | `-listen` | `127.0.0.1:8420` | Address to listen on |
 | `-data` | your config directory | File that remembers which folders you added |
-| `-stacks` | your home folder | Where **Add stack** starts looking |
+| `-stacks` | no limit | The folder every stack must be in. **Add stack** starts there, or in your home folder without the flag |
 
 ### Open it to your network
 
@@ -43,7 +43,7 @@ You only need [compose.yaml](compose.yaml) and [.env.example](.env.example) on t
 GitHub builds the image for amd64 and arm64 after every push to `main`, once the tests pass. A tag such as `v1.2.0` also publishes `1.2.0`. To build it yourself, run `docker build -t ghcr.io/marcusk19/stackyard:latest .`
 
 
-- **`STACKS_DIR`** is the folder that holds your stacks. It is mounted at the same path inside the container, so `./data` in a compose file still means the folder on the host. Stacks outside it cannot be managed.
+- **`STACKS_DIR`** is the folder that holds your stacks. It is mounted at the same path inside the container, so `./data` in a compose file still means the folder on the host. Stackyard refuses stacks outside it.
 - **The Docker socket** gives Stackyard full control of the machine. Keep it on your home network or behind a TLS proxy.
 - **Podman:** set `DOCKER_SOCK` to the Podman socket. This setup has not been tested.
 - **Private registries:** mount your login with `~/.docker/config.json:/root/.docker/config.json:ro`.
@@ -86,6 +86,7 @@ ssh -L 8420:127.0.0.1:8420 you@your-server
 - **Deploy** is `up -d`. It lists containers the file no longer mentions, but keeps them.
 - **Logs** stream live. Click a container to see its own.
 - **Two stacks cannot share a project name** on one engine. Stackyard refuses to act on the second one, because it would replace the first one's containers.
+- **With `-stacks`, stacks stay in that folder.** A stack's folder, its compose files and its `.env` must be inside it, also after following links. Stackyard does not read, change or run a stack that reaches outside, even one you added before you set the flag. It stays on the dashboard with the reason until you remove it. Files that a compose file pulls in itself, through `include`, `env_file` or `volumes`, are not checked.
 - **Removing a stack** from the dashboard leaves its files and containers alone.
 
 ### Coming from `podman-compose`
@@ -101,7 +102,7 @@ go test ./...
 
 | Package | Owns |
 |---|---|
-| `internal/stack` | Which folders are stacks, and reading and writing their files |
+| `internal/stack` | Which folders are stacks, where they may be, and reading and writing their files |
 | `internal/compose` | Command lines for each engine. The only place engines differ |
 | `internal/jobs` | Background runs, one at a time per stack |
 | `internal/server` | HTTP API, live updates and access rules |

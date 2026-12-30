@@ -1,11 +1,16 @@
 package server
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -249,5 +254,122 @@ func TestLinksOutOfTheStacksFolderAreUnseen(t *testing.T) {
 	}
 	if !s.unseen(own) || (&Server{stacks: link}).unseen(own) {
 		t.Error("another folder is unseen only in a container")
+	}
+}
+
+func limitedServer(t *testing.T, saved ...stack.Stack) (top string, call func(method, path string, body any) (int, string)) {
+	t.Helper()
+	bin, data := t.TempDir(), filepath.Join(t.TempDir(), "s.json")
+	top = filepath.Join(t.TempDir(), "stacks")
+	put(t, filepath.Join(bin, "docker"), fakeDocker)
+	os.Chmod(filepath.Join(bin, "docker"), 0o755)
+	t.Setenv("PATH", bin+":/usr/bin:/bin")
+	put(t, filepath.Join(top, "app", "compose.yaml"), "name: app\nservices: {web: {image: x}}\n")
+	b, _ := json.Marshal(saved)
+	put(t, data, string(b))
+	reg, err := stack.Open(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := New(reg, compose.Detect(t.Context()), "", top, fstest.MapFS{}).Handler()
+	return top, func(method, path string, body any) (int, string) {
+		b, _ := json.Marshal(body)
+		r := httptest.NewRequest(method, "/api/stacks"+path, bytes.NewReader(b))
+		r.Host = "localhost"
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code, w.Body.String()
+	}
+}
+
+func put(t *testing.T, path, content string) {
+	t.Helper()
+	os.MkdirAll(filepath.Dir(path), 0o755)
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAFileOutsideTheStacksFolderIsNeverAdded(t *testing.T) {
+	secret := filepath.Join(t.TempDir(), "secret.txt")
+	put(t, secret, "hunter2")
+	top, call := limitedServer(t)
+	code, body := call("POST", "", suggestion{Engine: "docker", Dir: filepath.Join(top, "app"), Files: []string{secret}})
+	if code != 400 || !strings.Contains(body, "outside the stacks folder") {
+		t.Errorf("add: got %d %s", code, body)
+	}
+	var st stack.Stack
+	json.Unmarshal([]byte(body), &st)
+	if _, body := call("GET", "/"+st.ID, nil); strings.Contains(body, "hunter2") {
+		t.Errorf("read: %s", body)
+	}
+	sum := sha256.Sum256([]byte("hunter2"))
+	code, body = call("PUT", "/"+st.ID+"/file", fileInput{Name: secret, Content: "mine", Revision: hex.EncodeToString(sum[:])})
+	if b, _ := os.ReadFile(secret); string(b) != "hunter2" {
+		t.Errorf("write: got %d %s, and the file now holds %q", code, body, b)
+	}
+}
+
+func TestARefusedStackIsShownAndRemovable(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "app")
+	put(t, filepath.Join(out, "compose.yaml"), "hunter2")
+	top, call := limitedServer(t, stack.Stack{ID: "bad", Engine: "docker", Dir: out})
+	if code, body := call("POST", "", suggestion{Engine: "docker", Dir: filepath.Join(top, "app")}); code != 201 {
+		t.Fatalf("add: got %d %s", code, body)
+	}
+
+	var all struct{ Stacks []stackView }
+	_, body := call("GET", "", nil)
+	json.Unmarshal([]byte(body), &all)
+	if len(all.Stacks) != 2 || all.Stacks[0].Status != "outside" || !strings.Contains(all.Stacks[0].Error, out+" is outside the stacks folder "+top) || all.Stacks[1].Status != "running" {
+		t.Errorf("list: %s", body)
+	}
+	if code, body := call("GET", "/bad", nil); code != 200 || strings.Contains(body, "hunter2") || !strings.Contains(body, `"files":[]`) {
+		t.Errorf("read: got %d %s", code, body)
+	}
+	file := fileInput{Name: "compose.yaml", Content: "mine", Force: true}
+	for _, tc := range []struct {
+		method, path string
+		body         any
+	}{
+		{"POST", "/bad/check", file},
+		{"PUT", "/bad/file", file},
+		{"POST", "/bad/job", map[string]string{"action": "deploy"}},
+		{"GET", "/bad/logs/aa", nil},
+		{"GET", "/bad/folders/aa?dir=/etc", nil},
+	} {
+		if code, body := call(tc.method, tc.path, tc.body); code != 403 || !strings.Contains(body, "outside the stacks folder") {
+			t.Errorf("%s %s: got %d %s", tc.method, tc.path, code, body)
+		}
+	}
+	if code, body := call("DELETE", "/bad", nil); code != 204 {
+		t.Errorf("remove: got %d %s", code, body)
+	}
+}
+
+func TestSuggestionsStayInsideTheStacksFolder(t *testing.T) {
+	base, bin := t.TempDir(), t.TempDir()
+	in, out := filepath.Join(base, "stacks", "app"), filepath.Join(base, "stacks-old", "app")
+	put(t, filepath.Join(in, "compose.yaml"), "")
+	put(t, filepath.Join(out, "compose.yaml"), "")
+	label := func(project, dir string) string {
+		return `project":"` + project + `","com.docker.compose.project.working_dir":"` + dir + `","com.docker.compose.project.config_files":"` + dir + `/compose.yaml"`
+	}
+	put(t, filepath.Join(bin, "docker"), strings.NewReplacer(`project":"app"`, label("app", in), `project":"other"`, label("other", out)).Replace(fakeDocker))
+	os.Chmod(filepath.Join(bin, "docker"), 0o755)
+	t.Setenv("PATH", bin+":/usr/bin:/bin")
+	for top, want := range map[string]string{"": "app other", filepath.Join(base, "stacks"): "app"} {
+		reg, err := stack.Open(filepath.Join(t.TempDir(), "s.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		engines := slices.DeleteFunc(compose.Detect(t.Context()), func(e compose.Engine) bool { return e.ID != "docker" })
+		var got []string
+		for _, sg := range New(reg, engines, "", top, fstest.MapFS{}).suggestions(t.Context()) {
+			got = append(got, sg.Project)
+		}
+		if strings.Join(got, " ") != want {
+			t.Errorf("limit %q: got %v, want %s", top, got, want)
+		}
 	}
 }
