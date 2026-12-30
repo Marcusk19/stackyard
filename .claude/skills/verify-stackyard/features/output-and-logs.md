@@ -5,9 +5,10 @@ The panel at the bottom of a stack page shows what a job prints while it runs an
 ## Sub-features
 
 - `output-live` shows the output and state of a job while it runs, with a **Cancel** button.
+- `output-log` puts the output of **Pull and redeploy** and **Pull images only** behind **Show log**, under a progress bar. A failed job opens it by itself. See [pull-and-redeploy.md](pull-and-redeploy.md).
 - `output-table` shows the output of a job started from the **All stacks** table.
 - `output-elsewhere` opens the panel for a running job that this page did not start, and again after a reload.
-- `output-last` brings the output back with **More > Show last output**.
+- `output-last` brings the output back with **More > Show last output**, with the log open.
 - `output-failed` shows `Failed (…)` and the tool's error.
 - `logs-live` streams the last 300 lines of a running container and every new line.
 - `logs-ended` shows the logs of a stopped container and adds `(ended)` to the title.
@@ -39,7 +40,7 @@ row() { echo "locator('.container-row', { hasText: '$1' })"; }
 $S/ui.sh $RUN open
 ```
 
-- **Start from the table.** The page changes to the stack and the panel ends on `Redeployed: the whole stack`. The panel lists two commands, `pull` and `up -d`.
+- **Start from the table.** The page changes to the stack and the panel ends on `Redeployed: the whole stack`. The log is hidden behind **Show log**, but it is on the page and lists two commands, `pull` and `up -d`.
 
   ```sh
   $S/ui.sh $RUN click "getByRole('row', { name: '$RUN-demo' }).getByRole('button', { name: 'Pull and redeploy' })"

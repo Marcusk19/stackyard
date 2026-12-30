@@ -405,7 +405,7 @@ func (s *Server) startJob(w http.ResponseWriter, r *http.Request) error {
 	if s.hostsUs(m, in.Action, in.Services, list) {
 		return httpError{http.StatusConflict, "Stackyard itself runs in this stack, so this would stop it halfway. Run docker compose pull && docker compose up -d in " + st.Dir + " on the host instead."}
 	}
-	j, err := s.jobs.Start(st.ID, e.CLI()+"/"+m.Name, string(in.Action), in.Services, func(ctx context.Context, out io.Writer) error {
+	j, err := s.jobs.Start(st.ID, e.CLI()+"/"+m.Name, string(in.Action), in.Services, func(ctx context.Context, out *jobs.Job) error {
 		return e.Perform(ctx, p, m, in.Action, in.Services, out)
 	})
 	if err != nil {

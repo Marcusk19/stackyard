@@ -30,7 +30,7 @@ func wait(t *testing.T, j *Job) (lines []string, info Info) {
 func TestOneJobPerStack(t *testing.T) {
 	m := NewManager(func() {})
 	release := make(chan struct{})
-	block := func(context.Context, io.Writer) error { <-release; return nil }
+	block := func(context.Context, *Job) error { <-release; return nil }
 	j, err := m.Start("a", "pa", "pull", nil, block)
 	if err != nil {
 		t.Fatal(err)
@@ -53,7 +53,7 @@ func TestOneJobPerStack(t *testing.T) {
 
 func TestOutputIsCleanAndComplete(t *testing.T) {
 	m := NewManager(func() {})
-	j, _ := m.Start("a", "pa", "pull", nil, func(_ context.Context, w io.Writer) error {
+	j, _ := m.Start("a", "pa", "pull", nil, func(_ context.Context, w *Job) error {
 		io.WriteString(w, "one\ntw")
 		io.WriteString(w, "o\n10%\r100%\r\n\x1b[32mgreen\x1b[0m\nlast")
 		return errors.New("exit 1")
@@ -69,7 +69,7 @@ func TestOutputIsCleanAndComplete(t *testing.T) {
 
 func TestLateReaderOfLongOutput(t *testing.T) {
 	m := NewManager(func() {})
-	j, _ := m.Start("a", "pa", "pull", nil, func(_ context.Context, w io.Writer) error {
+	j, _ := m.Start("a", "pa", "pull", nil, func(_ context.Context, w *Job) error {
 		for i := range maxLines + 100 {
 			fmt.Fprintln(w, i)
 		}
@@ -82,9 +82,42 @@ func TestLateReaderOfLongOutput(t *testing.T) {
 	}
 }
 
+func TestProgressNeverGoesBackAndIsFullOnlyOnSuccess(t *testing.T) {
+	for name, fail := range map[string]error{"succeeds": nil, "fails": errors.New("exit 1")} {
+		m := NewManager(func() {})
+		var seen []int
+		j, _ := m.Start("a", "pa", "pull", nil, func(_ context.Context, j *Job) error {
+			for _, percent := range []int{0, 40, 30, 100, 0} {
+				_, _, _, more := j.Next(0)
+				j.SetProgress(Progress{Phase: Pulling, Done: 1, Total: 2, Percent: percent})
+				seen = append(seen, j.Info().Progress.Percent)
+				select {
+				case <-more:
+				default:
+					if n := len(seen); n < 2 || seen[n-1] != seen[n-2] {
+						t.Errorf("%s: readers did not hear about %d", name, percent)
+					}
+				}
+			}
+			return fail
+		})
+		_, info := wait(t, j)
+		if want := []int{0, 40, 40, 99, 99}; !slices.Equal(seen, want) {
+			t.Errorf("%s: got %v", name, seen)
+		}
+		if want := map[bool]int{true: 100, false: 99}[fail == nil]; info.Progress.Percent != want {
+			t.Errorf("%s: ended at %d", name, info.Progress.Percent)
+		}
+		j.SetProgress(Progress{Percent: 5})
+		if *j.Info().Progress != *info.Progress {
+			t.Errorf("%s: changed after the end", name)
+		}
+	}
+}
+
 func TestCancelAndShutdown(t *testing.T) {
 	m := NewManager(func() {})
-	untilDone := func(ctx context.Context, _ io.Writer) error { <-ctx.Done(); return ctx.Err() }
+	untilDone := func(ctx context.Context, _ *Job) error { <-ctx.Done(); return ctx.Err() }
 	j, _ := m.Start("a", "pa", "pull", nil, untilDone)
 	m.Cancel("a")
 	if _, info := wait(t, j); info.State != Canceled {
@@ -105,7 +138,7 @@ func TestCancelAndShutdown(t *testing.T) {
 func TestAloneAndJobsKeepEachOtherOut(t *testing.T) {
 	m := NewManager(func() {})
 	release := make(chan struct{})
-	job := func(context.Context, io.Writer) error { <-release; return nil }
+	job := func(context.Context, *Job) error { <-release; return nil }
 	never := func(context.Context) error { t.Error("ran beside a job"); return nil }
 
 	j, _ := m.Start("a", "docker/pa", "pull", nil, job)

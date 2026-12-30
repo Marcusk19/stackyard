@@ -1,0 +1,61 @@
+ cache Pulling 
+ web Pulling 
+ 4f4fb700ef54 Pulling fs layer 
+ c4d6974dbf71 Pulling fs layer 
+ e3a802d3a0a9 Pulling fs layer 
+ 881fc932939e Pulling fs layer 
+ 5000c332a1cc Pulling fs layer 
+ 4f4fb700ef54 Download complete 
+ e3a802d3a0a9 Download complete 
+ c4d6974dbf71 Download complete 
+ 881fc932939e Downloading [=============>                                     ]  1.049MB/3.854MB
+ 5000c332a1cc Downloading [==>                                                ]  1.049MB/18.13MB
+ 4f4fb700ef54 Pulling fs layer 
+ fdc3059b4d0f Pulling fs layer 
+ 4782697afc1a Pulling fs layer 
+ 0ecfdff24062 Pulling fs layer 
+ e9aec0ddcc4e Pulling fs layer 
+ da0a1c98e295 Pulling fs layer 
+ da0a1c98e295 Download complete 
+ 4f4fb700ef54 Download complete 
+ 881fc932939e Download complete 
+ 5000c332a1cc Downloading [=================>                                 ]  6.291MB/18.13MB
+ 881fc932939e Extracting 1 s
+ ed4aeb1ef3c3 Downloading [==================================================>]  18.43kB/18.43kB
+ 5000c332a1cc Downloading [==================================================>]  18.13MB/18.13MB
+ 881fc932939e Extracting 1 s
+ 5000c332a1cc Download complete 
+ ed4aeb1ef3c3 Download complete 
+ 881fc932939e Pull complete 
+ 4782697afc1a Downloading [==================================================>]     973B/973B
+ fdc3059b4d0f Downloading [==================================================>]  787.8kB/787.8kB
+ f4183d0ed1bf Download complete 
+ 7d1404c82df9 Downloading [==================================================>]  20.11kB/20.11kB
+ 4782697afc1a Download complete 
+ e9aec0ddcc4e Download complete 
+ fdc3059b4d0f Download complete 
+ fdc3059b4d0f Extracting 1 s
+ c4d6974dbf71 Extracting 1 s
+ 0b3662cb2314 Downloading [==================================================>]  219.2kB/219.2kB
+ 7d1404c82df9 Download complete 
+ fdc3059b4d0f Extracting 1 s
+ 0ecfdff24062 Downloading [==================================================>]  9.803MB/9.803MB
+ 0b3662cb2314 Download complete 
+ fdc3059b4d0f Pull complete 
+ c4d6974dbf71 Pull complete 
+ 0ecfdff24062 Download complete 
+ 4782697afc1a Extracting 1 s
+ e3a802d3a0a9 Extracting 1 s
+ 4782697afc1a Pull complete 
+ 0ecfdff24062 Extracting 1 s
+ e3a802d3a0a9 Pull complete 
+ 5000c332a1cc Extracting 1 s
+ 0ecfdff24062 Pull complete 
+ 5000c332a1cc Extracting 1 s
+ 5000c332a1cc Pull complete 
+ 4f4fb700ef54 Extracting 1 s
+ e9aec0ddcc4e Pull complete 
+ 4f4fb700ef54 Pull complete 
+ 4f4fb700ef54 Pull complete 
+ cache Pulled 
+ web Pulled 

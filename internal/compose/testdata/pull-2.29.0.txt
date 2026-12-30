@@ -1,0 +1,14 @@
+{"id":"b","text":"Skipped - Image is already being pulled by a"}
+{"id":"c","text":"Skipped - Image is already being pulled by a"}
+{"id":"d","text":"Skipped"}
+{"id":"e","text":"Skipped - No image to be pulled"}
+{"id":"a","text":"Pulling"}
+{"id":"034d6572bf28","text":"Pulling fs layer"}
+{"id":"034d6572bf28","text":"Downloading","status":"[==================================================\u003e]  2.206MB/2.206MB"}
+{"id":"034d6572bf28","text":"Download complete"}
+{"id":"034d6572bf28","text":"Extracting","status":"1 s"}
+{"id":"034d6572bf28","text":"Extracting","status":"1 s"}
+{"id":"5108bc06b83a","text":"Downloading","status":"[==================================================\u003e]  2.026kB/2.026kB"}
+{"id":"034d6572bf28","text":"Pull complete"}
+{"id":"5108bc06b83a","text":"Download complete"}
+{"id":"a","text":"Pulled"}

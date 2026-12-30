@@ -1,0 +1,71 @@
+{"id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Working","text":"Pulling"}
+{"id":"Image public.ecr.aws/docker/library/memcached:1.6-alpine","status":"Working","text":"Pulling"}
+{"id":"54fd4f7d8081","parent_id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Working","text":"Pulling fs layer","details":"0B"}
+{"id":"977bd1625036","parent_id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Working","text":"Pulling fs layer","details":"0B"}
+{"id":"c16bfa66b48b","parent_id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Working","text":"Pulling fs layer","details":"0B"}
+{"id":"4f4fb700ef54","parent_id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Working","text":"Pulling fs layer","details":"0B"}
+{"id":"da0a1c98e295","parent_id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Working","text":"Pulling fs layer","details":"0B"}
+{"id":"289d28ecbccb","parent_id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Working","text":"Pulling fs layer","details":"0B"}
+{"id":"6a2692df188f","parent_id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Working","text":"Pulling fs layer","details":"0B"}
+{"id":"7d738c8ce14a","parent_id":"Image public.ecr.aws/docker/library/memcached:1.6-alpine","status":"Working","text":"Pulling fs layer","details":"0B"}
+{"id":"f8d1a106fbcf","parent_id":"Image public.ecr.aws/docker/library/memcached:1.6-alpine","status":"Working","text":"Pulling fs layer","details":"0B"}
+{"id":"7db2323aec26","parent_id":"Image public.ecr.aws/docker/library/memcached:1.6-alpine","status":"Working","text":"Pulling fs layer","details":"0B"}
+{"id":"6fcafd24c11e","parent_id":"Image public.ecr.aws/docker/library/memcached:1.6-alpine","status":"Working","text":"Pulling fs layer","details":"0B"}
+{"id":"da0a1c98e295","parent_id":"Image public.ecr.aws/docker/library/memcached:1.6-alpine","status":"Working","text":"Pulling fs layer","details":"0B"}
+{"id":"15164b13415d","parent_id":"Image public.ecr.aws/docker/library/memcached:1.6-alpine","status":"Working","text":"Pulling fs layer","details":"0B"}
+{"id":"54fd4f7d8081","parent_id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Working","text":"Downloading","details":"145B","current":145,"total":145,"percent":100}
+{"id":"54fd4f7d8081","parent_id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Done","text":"Download complete","details":"0B","percent":100}
+{"id":"c16bfa66b48b","parent_id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Done","text":"Download complete","details":"0B","percent":100}
+{"id":"4f4fb700ef54","parent_id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Done","text":"Download complete","details":"0B","percent":100}
+{"id":"977bd1625036","parent_id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Working","text":"Downloading","details":"8.389MB","current":8388608,"total":11190068,"percent":74}
+{"id":"6a2692df188f","parent_id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Working","text":"Downloading","details":"1.049MB","current":1048576,"total":5845343,"percent":17}
+{"id":"977bd1625036","parent_id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Done","text":"Download complete","details":"0B","percent":100}
+{"id":"da0a1c98e295","parent_id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Working","text":"Downloading","details":"2.097MB","current":2097152,"total":3873817,"percent":54}
+{"id":"da0a1c98e295","parent_id":"Image public.ecr.aws/docker/library/memcached:1.6-alpine","status":"Working","text":"Downloading","details":"3.146MB","current":3145728,"total":3873817,"percent":81}
+{"id":"6a2692df188f","parent_id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Done","text":"Download complete","details":"0B","percent":100}
+{"id":"da0a1c98e295","parent_id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Done","text":"Download complete","details":"0B","percent":100}
+{"id":"289d28ecbccb","parent_id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Done","text":"Download complete","details":"0B","percent":100}
+{"id":"da0a1c98e295","parent_id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Working","text":"Extracting","details":"1B","current":1}
+{"id":"7d738c8ce14a","parent_id":"Image public.ecr.aws/docker/library/memcached:1.6-alpine","status":"Done","text":"Download complete","details":"0B","percent":100}
+{"id":"7db2323aec26","parent_id":"Image public.ecr.aws/docker/library/memcached:1.6-alpine","status":"Working","text":"Downloading","details":"278B","current":278,"total":278,"percent":100}
+{"id":"da0a1c98e295","parent_id":"Image public.ecr.aws/docker/library/memcached:1.6-alpine","status":"Done","text":"Download complete","details":"0B","percent":100}
+{"id":"da0a1c98e295","parent_id":"Image public.ecr.aws/docker/library/memcached:1.6-alpine","status":"Working","text":"Extracting","details":"1B","current":1}
+{"id":"da0a1c98e295","parent_id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Working","text":"Extracting","details":"1B","current":1}
+{"id":"f8d1a106fbcf","parent_id":"Image public.ecr.aws/docker/library/memcached:1.6-alpine","status":"Done","text":"Download complete","details":"0B","percent":100}
+{"id":"7db2323aec26","parent_id":"Image public.ecr.aws/docker/library/memcached:1.6-alpine","status":"Done","text":"Download complete","details":"0B","percent":100}
+{"id":"da0a1c98e295","parent_id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Working","text":"Extracting","details":"1B","current":1}
+{"id":"6fcafd24c11e","parent_id":"Image public.ecr.aws/docker/library/memcached:1.6-alpine","status":"Done","text":"Download complete","details":"0B","percent":100}
+{"id":"15164b13415d","parent_id":"Image public.ecr.aws/docker/library/memcached:1.6-alpine","status":"Done","text":"Download complete","details":"0B","percent":100}
+{"id":"cc2ec1ea4df6","parent_id":"Image public.ecr.aws/docker/library/memcached:1.6-alpine","status":"Working","text":"Downloading","details":"20.53kB","current":20530,"total":20530,"percent":100}
+{"id":"da0a1c98e295","parent_id":"Image public.ecr.aws/docker/library/memcached:1.6-alpine","status":"Done","text":"Pull complete","details":"0B","percent":100}
+{"id":"542ddf0ed8d5","parent_id":"Image public.ecr.aws/docker/library/memcached:1.6-alpine","status":"Done","text":"Download complete","details":"0B","percent":100}
+{"id":"cc2ec1ea4df6","parent_id":"Image public.ecr.aws/docker/library/memcached:1.6-alpine","status":"Done","text":"Download complete","details":"0B","percent":100}
+{"id":"f8d1a106fbcf","parent_id":"Image public.ecr.aws/docker/library/memcached:1.6-alpine","status":"Working","text":"Extracting","details":"1B","current":1}
+{"id":"f8d1a106fbcf","parent_id":"Image public.ecr.aws/docker/library/memcached:1.6-alpine","status":"Working","text":"Extracting","details":"1B","current":1}
+{"id":"7a89c0e1342e","parent_id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Done","text":"Download complete","details":"0B","percent":100}
+{"id":"289d28ecbccb","parent_id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Done","text":"Pull complete","details":"0B","percent":100}
+{"id":"f8d1a106fbcf","parent_id":"Image public.ecr.aws/docker/library/memcached:1.6-alpine","status":"Done","text":"Pull complete","details":"0B","percent":100}
+{"id":"280084cffc1f","parent_id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Done","text":"Download complete","details":"0B","percent":100}
+{"id":"15164b13415d","parent_id":"Image public.ecr.aws/docker/library/memcached:1.6-alpine","status":"Working","text":"Extracting","details":"1B","current":1}
+{"id":"54fd4f7d8081","parent_id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Done","text":"Pull complete","details":"0B","percent":100}
+{"id":"4f4fb700ef54","parent_id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Working","text":"Extracting","details":"1B","current":1}
+{"id":"15164b13415d","parent_id":"Image public.ecr.aws/docker/library/memcached:1.6-alpine","status":"Done","text":"Pull complete","details":"0B","percent":100}
+{"id":"4f4fb700ef54","parent_id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Done","text":"Pull complete","details":"0B","percent":100}
+{"id":"6fcafd24c11e","parent_id":"Image public.ecr.aws/docker/library/memcached:1.6-alpine","status":"Working","text":"Extracting","details":"1B","current":1}
+{"id":"6fcafd24c11e","parent_id":"Image public.ecr.aws/docker/library/memcached:1.6-alpine","status":"Done","text":"Pull complete","details":"0B","percent":100}
+{"id":"977bd1625036","parent_id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Working","text":"Extracting","details":"1B","current":1}
+{"id":"7db2323aec26","parent_id":"Image public.ecr.aws/docker/library/memcached:1.6-alpine","status":"Working","text":"Extracting","details":"1B","current":1}
+{"id":"977bd1625036","parent_id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Working","text":"Extracting","details":"1B","current":1}
+{"id":"7db2323aec26","parent_id":"Image public.ecr.aws/docker/library/memcached:1.6-alpine","status":"Done","text":"Pull complete","details":"0B","percent":100}
+{"id":"977bd1625036","parent_id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Working","text":"Extracting","details":"1B","current":1}
+{"id":"977bd1625036","parent_id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Working","text":"Extracting","details":"1B","current":1}
+{"id":"977bd1625036","parent_id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Working","text":"Extracting","details":"1B","current":1}
+{"id":"7d738c8ce14a","parent_id":"Image public.ecr.aws/docker/library/memcached:1.6-alpine","status":"Working","text":"Extracting","details":"1B","current":1}
+{"id":"7d738c8ce14a","parent_id":"Image public.ecr.aws/docker/library/memcached:1.6-alpine","status":"Done","text":"Pull complete","details":"0B","percent":100}
+{"id":"977bd1625036","parent_id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Done","text":"Pull complete","details":"0B","percent":100}
+{"id":"6a2692df188f","parent_id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Working","text":"Extracting","details":"1B","current":1}
+{"id":"Image public.ecr.aws/docker/library/memcached:1.6-alpine","status":"Done","text":"Pulled"}
+{"id":"6a2692df188f","parent_id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Working","text":"Extracting","details":"1B","current":1}
+{"id":"6a2692df188f","parent_id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Done","text":"Pull complete","details":"0B","percent":100}
+{"id":"c16bfa66b48b","parent_id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Done","text":"Pull complete","details":"0B","percent":100}
+{"id":"Image public.ecr.aws/docker/library/httpd:2.4-alpine","status":"Done","text":"Pulled"}

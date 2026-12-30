@@ -545,7 +545,7 @@ func TestStreamsEndWithTheirSession(t *testing.T) {
 				t.Fatal(err)
 			}
 			finishJob := make(chan struct{})
-			job, err := a.srv.jobs.Start(st.ID, "p", "deploy", nil, func(ctx context.Context, out io.Writer) error {
+			job, err := a.srv.jobs.Start(st.ID, "p", "deploy", nil, func(ctx context.Context, out *jobs.Job) error {
 				fmt.Fprintln(out, "working")
 				select {
 				case <-finishJob:

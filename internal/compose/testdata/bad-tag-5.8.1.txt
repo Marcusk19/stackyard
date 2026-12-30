@@ -1,0 +1,5 @@
+{"id":"Image public.ecr.aws/docker/library/busybox:1.36","status":"Working","text":"Pulling"}
+{"id":"Image public.ecr.aws/docker/library/busybox:no-such-tag","status":"Working","text":"Pulling"}
+{"id":"Image public.ecr.aws/docker/library/busybox:no-such-tag","status":"Error","text":"Error","details":"failed to resolve reference \"public.ecr.aws/docker/library/busybox:no-such-tag\": public.ecr.aws/docker/library/busybox:no-such-tag: not found"}
+{"id":"Image public.ecr.aws/docker/library/busybox:1.36","status":"Warning","text":"Interrupted"}
+{"error":true,"message":"Error response from daemon: failed to resolve reference \"public.ecr.aws/docker/library/busybox:no-such-tag\": public.ecr.aws/docker/library/busybox:no-such-tag: not found\nError response from daemon: failed to resolve reference \"public.ecr.aws/docker/library/busybox:no-such-tag\": public.ecr.aws/docker/library/busybox:no-such-tag: not found"}
