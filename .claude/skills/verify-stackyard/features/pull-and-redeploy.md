@@ -7,6 +7,7 @@
 - `redeploy-stack` pulls and recreates a whole stack from its own page.
 - `redeploy-overview` does the same from the "All stacks" table and opens the stack's page.
 - `redeploy-service` pulls and recreates one service.
+- `redeploy-progress` shows a bar and what is happening, such as "Pulling images, 1 of 2 done", then "Updating containers". The log is behind `Show log`. A failure opens it by itself.
 - `pull-only` downloads images and leaves containers alone.
 - `redeploy-orphans` removes containers of services that are no longer in the file, for the whole stack only.
 - `redeploy-bad-tag` leaves running containers untouched when an image cannot be pulled, and says "Failed".
@@ -73,6 +74,17 @@ $S/ui.sh $RUN click "locator('.page-head').getByRole('button', { name: 'Pull and
 $S/ui.sh $RUN wait "locator('.console header strong', { hasText: /^Redeployed: the whole stack/ })" 60
 $S/ui.sh $RUN gone "getByText('New image ready')"
 tagged; facts
+```
+
+- **Bar and log.** The panel still shows the last redeploy: the bar is full, the text says "Finished. 2 images are up to date." with Podman and older Compose, or "1 image is" with Compose 5, which counts images instead of services. The log is hidden. `Show log` opens it, with one `pull` and one `up -d` command and no line that starts with `{`. The bar in motion needs an image that is not on the machine yet and takes a few seconds.
+
+```sh
+$S/ui.sh $RUN --raw eval "() => document.querySelector('.progress').innerText + ' ' + document.querySelector('[role=progressbar]').ariaValueNow"
+$S/ui.sh $RUN gone "locator('.console pre')"
+$S/ui.sh $RUN click "getByRole('button', { name: 'Show log' })"
+$S/ui.sh $RUN wait "locator('.console pre', { hasText: 'up -d' })"
+$S/ui.sh $RUN --raw eval "() => document.querySelector('.console pre').innerText"
+$S/ui.sh $RUN click "getByRole('button', { name: 'Hide log' })"
 ```
 
 - **Deploy uses a changed image too.** The tag moves back to the old image, and the file does not change. After a focus event both services say "New image ready". `Deploy` clears that, and both containers have the old image ID again.
@@ -172,6 +184,7 @@ $S/stop.sh $RUN
 - The panel keeps the last result. Before you repeat an action, close the panel, or `wait` matches the old text. The bad-tag steps do that.
 - Use a pattern such as `/^Deployed/` for the panel. Plain text in `hasText` ignores case, so "Deployed" also matches "Redeployed".
 - "New image ready" means that the tag and the container point at different images. It also shows when the tag moves to an older one.
+- With Podman the tool may not name the image that failed. Stackyard then adds a line such as "worker uses the image …".
 - `Deploy` never downloads a newer image. It only uses one that is already on the machine under the tag.
 - A container whose image and settings are the same keeps its ID.
 - Image IDs start with `sha256:` on Docker and not on Podman. Compare IDs from the same engine only.
