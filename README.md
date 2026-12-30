@@ -2,7 +2,7 @@
 
 A web dashboard for your compose stacks. Edit, deploy and update them from the browser, while your files stay ordinary compose files on disk.
 
-![Stackyard showing a running stack with its containers and live logs](docs/screenshot.png)
+![Stackyard showing a running stack, the host names and Traefik settings of a container, and an available image update](docs/screenshot.png)
 
 - **See what is running**, and what has changed since the last deploy.
 - **Edit with a form or as YAML.** Your comments and layout survive.
@@ -10,6 +10,16 @@ A web dashboard for your compose stacks. Edit, deploy and update them from the b
 - **Follow the logs** of any container, live.
 
 It works with Docker Compose, `podman compose` and `nerdctl compose`, and each stack can use a different one.
+
+## Made for Traefik
+
+Already route your containers with Traefik labels? Stackyard reads them, with nothing to set up:
+
+- **Host names are links.** See where each container answers, and open it with a click.
+- **Settings at a glance.** Rule, entrypoints, TLS, certificate resolver, middlewares and port, without digging through YAML.
+- **No password hashes on show.** This view names middlewares, but leaves out what is in them.
+
+Stackyard can also run [behind Traefik](docs/details.md#put-it-behind-traefik) itself.
 
 ## Get started
 
