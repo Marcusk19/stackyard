@@ -79,6 +79,7 @@ func (s *Server) Handler() http.Handler {
 	handle("GET /api/suggestions", s.listSuggestions)
 	handle("GET /api/browse", s.browse)
 	handle("GET /api/images", s.listImages)
+	handle("POST /api/images/prune", s.pruneImages)
 	handle("GET /api/events", untilLogout(s.streamEvents))
 	outer := http.NewServeMux()
 	outer.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, "ok\n") })
@@ -105,7 +106,8 @@ func writeError(w http.ResponseWriter, err error) {
 		code = he.code
 	case errors.Is(err, stack.ErrNotFound), errors.Is(err, stack.ErrNoFile), errors.Is(err, os.ErrNotExist):
 		code = http.StatusNotFound
-	case errors.Is(err, stack.ErrConflict), errors.Is(err, stack.ErrExists), errors.Is(err, stack.ErrNotText), errors.Is(err, jobs.ErrBusy):
+	case errors.Is(err, stack.ErrConflict), errors.Is(err, stack.ErrExists), errors.Is(err, stack.ErrNotText), errors.Is(err, jobs.ErrBusy),
+		errors.Is(err, jobs.ErrRunning), errors.Is(err, jobs.ErrReserved), errors.Is(err, compose.ErrMoreUnused):
 		code = http.StatusConflict
 	case errors.Is(err, os.ErrPermission), errors.Is(err, stack.ErrOutside):
 		code = http.StatusForbidden

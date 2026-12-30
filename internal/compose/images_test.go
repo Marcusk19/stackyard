@@ -52,7 +52,7 @@ func TestDockerImageUsage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	addTags(images, []byte(`[{"Id":"sha256:6de9","RepoTags":["backup-job:v2","backup-job:latest"]},{"Id":"sha256:4a95","RepoTags":[]}]`))
+	addDetails(images, []byte(`[{"Id":"sha256:6de9","RepoTags":["backup-job:v2","backup-job:latest"]},{"Id":"sha256:4a95","RepoTags":[]}]`))
 	u := newImageUsage(images, 338e6, 0)
 	// 24.1MB would leave out the layer only the unused images share.
 	if want := int64(338e6 - 94.82e6 - 183.9e6 - 21.46e6); u.Total != 338e6 || u.Unused != want {
@@ -125,6 +125,63 @@ func TestUnusedIsNeverMoreThanTheUnusedImages(t *testing.T) {
 	} {
 		if got := newImageUsage(tc.images, tc.total, 0).Unused; got != tc.want {
 			t.Errorf("%s: got %d, want %d", name, got, tc.want)
+		}
+	}
+}
+
+func TestOriginFromDocker(t *testing.T) {
+	images := []Image{}
+	for _, id := range []string{"pulled", "built", "loaded", "old-pulled", "old-built", "missing"} {
+		images = append(images, Image{ID: id, Origin: OriginUnknown})
+	}
+	addDetails(images, []byte(`[
+{"Id":"sha256:pulled","RepoDigests":["alpine@sha256:pulled"],"Identity":{"Pull":[{"Repository":"docker.io/library/alpine"}]}},
+{"Id":"sha256:built","RepoDigests":["backup-job@sha256:built"],"Identity":{"Build":[{"Ref":"x"}]}},
+{"Id":"sha256:loaded","RepoDigests":["busybox@sha256:loaded"]},
+{"Id":"sha256:old-pulled","RepoDigests":["alpine@sha256:other"]},
+{"Id":"sha256:old-built","RepoDigests":[]}]`))
+	want := []Origin{OriginRegistry, OriginLocal, OriginUnknown, OriginRegistry, OriginLocal, OriginUnknown}
+	for n, i := range images {
+		if i.Origin != want[n] {
+			t.Errorf("%s: got %s, want %s", i.ID, i.Origin, want[n])
+		}
+	}
+}
+
+func TestOriginFromPodman(t *testing.T) {
+	built := map[string]string{"io.buildah.version": "1.46.0"}
+	for _, tc := range []struct {
+		digests []string
+		labels  map[string]string
+		want    Origin
+	}{
+		{nil, built, OriginLocal},
+		{[]string{"localhost/app@sha256:1"}, built, OriginLocal},
+		{[]string{"ghcr.io/me/app@sha256:1"}, built, OriginUnknown},
+		{[]string{"docker.io/library/alpine@sha256:1"}, nil, OriginRegistry},
+		{[]string{"docker.io/curlimages/curl@sha256:1", "docker.io/curlimages/curl@sha256:2"}, built, OriginRegistry},
+	} {
+		if got := podmanOrigin(tc.digests, tc.labels); got != tc.want {
+			t.Errorf("%q: got %s, want %s", tc.digests, got, tc.want)
+		}
+	}
+}
+
+func TestPruneOnlyRemovesImages(t *testing.T) {
+	for _, cli := range []string{"docker", "podman", "nerdctl"} {
+		if got := (Engine{cli: cli}).pruneCommand(); !slices.Equal(got, []string{cli, "image", "prune", "--all", "--force"}) {
+			t.Errorf("got %q", got)
+		}
+	}
+}
+
+func TestParseReclaimed(t *testing.T) {
+	if n, ok := parseReclaimed([]byte("Deleted Images:\nuntagged: alpine:3.22\ndeleted: sha256:aa\n\nTotal reclaimed space: 57.1MB\n")); n != 57.1e6 || !ok {
+		t.Errorf("docker: got %d %v", n, ok)
+	}
+	for _, s := range []string{"", "1d86076b16b6\na838ec173aa4\n", "Total reclaimed space: lots\n"} {
+		if n, ok := parseReclaimed([]byte(s)); ok {
+			t.Errorf("%q: got %d", s, n)
 		}
 	}
 }

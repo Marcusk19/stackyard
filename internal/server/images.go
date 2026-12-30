@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"net/http"
 	"sync"
 
@@ -39,5 +40,32 @@ func (s *Server) listImages(w http.ResponseWriter, r *http.Request) error {
 	}
 	wg.Wait()
 	writeJSON(w, http.StatusOK, out)
+	return nil
+}
+
+// pruneImages goes on when the browser leaves, so that a stack job never starts
+// halfway through.
+func (s *Server) pruneImages(w http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		Engine string
+		Images []string
+	}
+	if err := readJSON(r, &in); err != nil {
+		return err
+	}
+	e, ok := s.engine(in.Engine)
+	if !ok {
+		return bad("%q is not an installed engine", in.Engine)
+	}
+	var done compose.Pruned
+	err := s.jobs.Alone(func(ctx context.Context) (err error) {
+		done, err = e.PruneImages(ctx, in.Images)
+		return err
+	})
+	s.feed.publish()
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, done)
 	return nil
 }

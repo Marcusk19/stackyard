@@ -101,3 +101,55 @@ func TestCancelAndShutdown(t *testing.T) {
 		t.Error("started a job during shutdown")
 	}
 }
+
+func TestAloneAndJobsKeepEachOtherOut(t *testing.T) {
+	m := NewManager(func() {})
+	release := make(chan struct{})
+	job := func(context.Context, io.Writer) error { <-release; return nil }
+	never := func(context.Context) error { t.Error("ran beside a job"); return nil }
+
+	j, _ := m.Start("a", "docker/pa", "pull", nil, job)
+	if err := m.Alone(never); !errors.Is(err, ErrRunning) {
+		t.Errorf("while a job runs: got %v", err)
+	}
+	close(release)
+	wait(t, j)
+
+	failed := errors.New("no")
+	err := m.Alone(func(context.Context) error {
+		if _, err := m.Start("a", "docker/pa", "pull", nil, job); !errors.Is(err, ErrReserved) {
+			t.Errorf("job meanwhile: got %v", err)
+		}
+		if err := m.Alone(never); !errors.Is(err, ErrReserved) {
+			t.Errorf("second one meanwhile: got %v", err)
+		}
+		return failed
+	})
+	if err != failed {
+		t.Errorf("got %v", err)
+	}
+	if j, err = m.Start("a", "docker/pa", "pull", nil, job); err != nil {
+		t.Errorf("job afterwards: got %v", err)
+	}
+	wait(t, j)
+}
+
+func TestShutdownInterruptsAlone(t *testing.T) {
+	m := NewManager(func() {})
+	started, ended := make(chan struct{}), make(chan error)
+	go func() {
+		ended <- m.Alone(func(ctx context.Context) error { close(started); <-ctx.Done(); return ctx.Err() })
+	}()
+	<-started
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
+	defer cancel()
+	go m.Shutdown(ctx)
+	select {
+	case err := <-ended:
+		if !errors.Is(err, context.Canceled) {
+			t.Errorf("got %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("still running")
+	}
+}
