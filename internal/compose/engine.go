@@ -107,6 +107,11 @@ func command(ctx context.Context, dir string, args ...string) *exec.Cmd {
 func output(ctx context.Context, dir string, stdin []byte, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
+	return outputUntilDone(ctx, dir, stdin, args...)
+}
+
+// outputUntilDone is output for slow commands: only ctx limits how long it takes.
+func outputUntilDone(ctx context.Context, dir string, stdin []byte, args ...string) ([]byte, error) {
 	cmd := command(ctx, dir, args...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr

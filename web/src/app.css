@@ -70,8 +70,9 @@ input[aria-invalid=true] { border-color: var(--bad); }
 .side-head { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
 .brand { font-size: 16px; font-weight: 700; color: var(--ink); text-decoration: none; padding: 0 8px; }
 .side li a { display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: 6px; color: var(--ink); text-decoration: none; }
-.side li a:hover { background: var(--bg); }
-.side li a[aria-current] { background: var(--raised); }
+.side-link { padding: 8px; border-radius: 6px; color: var(--ink); text-decoration: none; font-weight: 600; }
+.side li a:hover, .side-link:hover { background: var(--bg); }
+.side li a[aria-current], .side-link[aria-current] { background: var(--raised); }
 .side .name { font-weight: 600; overflow-wrap: anywhere; }
 .marks { display: flex; flex-wrap: wrap; gap: 4px; }
 main { padding: 20px 24px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
@@ -84,6 +85,13 @@ th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--li
 tr:last-child td { border-bottom: 0; }
 th { font-size: 12px; font-weight: 600; color: var(--muted); }
 td.right { text-align: right; }
+
+.nowrap { white-space: nowrap; }
+.images { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.totals { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 0; }
+.totals dt { font-size: 12px; color: var(--muted); }
+.totals dd { margin: 0; font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.image-name { font-weight: 600; overflow-wrap: anywhere; min-width: 130px; }
 
 .stack-page { display: flex; flex-direction: column; gap: 14px; flex: 1; }
 .tabs { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--line); }
@@ -256,7 +264,7 @@ dialog::backdrop { background: rgb(10 14 22 / .5); }
 @media (max-width: 860px) {
   .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
   .side { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
-  .side.has-page ul, .side.has-page > button { display: none; }
+  .side.has-page ul, .side.has-page > button, .side.has-page > .side-link { display: none; }
   main { padding: 14px; }
   .split { grid-template-columns: minmax(0, 1fr); }
   .editor-pane { position: static; }

@@ -54,7 +54,7 @@ $S/ui.sh $RUN shot after-deploy  # saved with the evidence
 
 `ui.sh` passes anything else to `playwright-cli`. Find things by role and label, never by position. `click`, `fill` and `select` wait up to 15 seconds for a `getBy…` or `locator(…)` target, and `wait` and `gone` wait for a result. Do not use `sleep`. A failed command exits 1 and prints why.
 
-Pages are `#/`, `#/stack/ID/services` and `#/stack/ID/configure`. The features and how to drive each are in [features/README.md](features/README.md). Read the file for the feature you changed, and drive every way in that it lists.
+Pages are `#/`, `#/images`, `#/stack/ID/services` and `#/stack/ID/configure`. The features and how to drive each are in [features/README.md](features/README.md). Read the file for the feature you changed, and drive every way in that it lists.
 
 `seed.sh` skips the Add dialog. Use it to get to the feature you are testing, never as proof that adding works.
 
