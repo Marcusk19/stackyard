@@ -78,6 +78,7 @@ func (s *Server) Handler() http.Handler {
 	handle("GET /api/stacks/{id}/folders/{container}", s.containerFolders)
 	handle("GET /api/suggestions", s.listSuggestions)
 	handle("GET /api/browse", s.browse)
+	handle("GET /api/images", s.listImages)
 	handle("GET /api/events", untilLogout(s.streamEvents))
 	outer := http.NewServeMux()
 	outer.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, "ok\n") })
