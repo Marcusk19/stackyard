@@ -61,6 +61,7 @@ input[aria-invalid=true] { border-color: var(--bad); }
 
 .notice { display: flex; gap: 12px; justify-content: space-between; align-items: start; padding: 10px 12px; border-radius: 8px; background: var(--bad-bg); }
 .notice.warn { background: var(--warn-bg); }
+.notice.good { background: var(--good-bg); }
 .notice pre { margin-top: 4px; max-height: 160px; overflow: auto; }
 .notice button:not(.quiet) { margin-top: 8px; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -88,9 +89,14 @@ td.right { text-align: right; }
 
 .nowrap { white-space: nowrap; }
 .images { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
-.totals { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 0; }
+.totals { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.totals dl { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 0; }
 .totals dt { font-size: 12px; color: var(--muted); }
 .totals dd { margin: 0; font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.going { max-height: 280px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 0 10px; }
+.going li { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+.going .grow, .going .image-name { min-width: 0; }
+.going li + li { border-top: 1px solid var(--line); }
 .image-name { font-weight: 600; overflow-wrap: anywhere; min-width: 130px; }
 
 .stack-page { display: flex; flex-direction: column; gap: 14px; flex: 1; }

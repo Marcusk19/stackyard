@@ -11,7 +11,11 @@ import (
 	"time"
 )
 
-var ErrBusy = errors.New("this stack already has a job running")
+var (
+	ErrBusy     = errors.New("this stack already has a job running")
+	ErrRunning  = errors.New("A stack job is running, and it may need images that no container uses yet. Try again when it is done.")
+	ErrReserved = errors.New("Unused images are being removed. Try again when that is done.")
+)
 
 type State string
 
@@ -32,6 +36,8 @@ type Info struct {
 	Started  time.Time  `json:"started"`
 	Finished *time.Time `json:"finished,omitempty"`
 }
+
+var errShutdown = errors.New("the server is shutting down")
 
 const maxLines = 5000
 
@@ -130,6 +136,7 @@ type Manager struct {
 	running sync.WaitGroup
 	closed  bool
 	onDone  func()
+	alone   context.CancelFunc // set while Alone runs
 }
 
 // NewManager calls onDone after every job, so views can refresh.
@@ -143,7 +150,10 @@ func (m *Manager) Start(stackID, project, action string, services []string, fn f
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.closed {
-		return nil, errors.New("the server is shutting down")
+		return nil, errShutdown
+	}
+	if m.alone != nil {
+		return nil, ErrReserved
 	}
 	for id, j := range m.jobs {
 		if (id == stackID || j.project == project) && j.Info().State == Running {
@@ -168,6 +178,32 @@ func (m *Manager) Start(stackID, project, action string, services []string, fn f
 		m.onDone()
 	}()
 	return j, nil
+}
+
+// Alone runs fn while no stack job runs, on any engine, since two command-line
+// tools can lead to the same one. It fails at once instead of waiting.
+func (m *Manager) Alone(fn func(context.Context) error) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.closed {
+		return errShutdown
+	}
+	if m.alone != nil {
+		return ErrReserved
+	}
+	for _, j := range m.jobs {
+		if j.Info().State == Running {
+			return ErrRunning
+		}
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	m.alone = cancel
+	m.running.Add(1)
+	defer m.running.Done()
+	m.mu.Unlock()
+	defer func() { m.mu.Lock(); m.alone = nil }()
+	return fn(ctx)
 }
 
 // Latest returns the stack's current or last job, or nil.
@@ -199,6 +235,9 @@ func (m *Manager) Shutdown(ctx context.Context) {
 	m.mu.Lock()
 	for _, j := range m.jobs {
 		j.cancel()
+	}
+	if m.alone != nil {
+		m.alone()
 	}
 	m.mu.Unlock()
 	<-done
