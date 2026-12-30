@@ -5,6 +5,13 @@ export interface Port { host: string; container: string }
 export interface Container {
   id: string; name: string; service: string; image: string; state: string; health: string
   exitCode: number; restarts: number; created: string; started: string; ports: Port[]; newImage: boolean
+  traefik: Traefik | null
+}
+/** What the container's labels tell Traefik. `enabled` is null when no label says. */
+export interface Traefik {
+  enabled: boolean | null; network: string; hosts: { name: string; url: string }[]
+  routers: { protocol: string; name: string; rule: string; entrypoints: string[]; tls: boolean; certResolver: string; middlewares: string[]; service: string }[]
+  services: { protocol: string; name: string; port: string; scheme: string }[]
 }
 export interface Service {
   name: string; image: string; build: boolean; profiles: string[] | null

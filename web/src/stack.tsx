@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { api, ApiError, type Action, type Container, type Engine, type Service, type Stack } from './api.ts'
+import { api, ApiError, type Action, type Container, type Engine, type Service, type Stack, type Traefik } from './api.ts'
 import { Console, type ConsoleView } from './console.tsx'
 import { dirty, merge, saveOrder, toDisk, type Draft, type Drafts } from './drafts.ts'
 import { Editor } from './editor.tsx'
@@ -235,18 +235,64 @@ function Services({ stack, busy, onRun, onConfigure, logsOf, onLogs }: {
 }
 
 function ContainerRow({ c, open, onLogs }: { c: Container; open: boolean; onLogs: (c: Container) => void }) {
+  const [showTraefik, setShowTraefik] = useState(false)
+  const t = c.traefik
   return (
-    <div class={open ? 'container-row on' : 'container-row'}>
-      <ContainerState c={c} />
-      {/* Covers the whole row, so a click anywhere but on a port opens the logs. */}
-      <button class="cname" aria-label={`Logs: ${c.name}`} aria-pressed={open} onClick={() => onLogs(c)}>{c.name}</button>
-      <span class="ports">
-        {c.ports.map(p => p.container.endsWith('/tcp')
-          ? <a key={p.host + p.container} href={`http://${location.hostname}:${p.host}`} target="_blank" rel="noreferrer">{p.host}→{p.container.replace('/tcp', '')}</a>
-          : <span key={p.host + p.container}>{p.host}→{p.container}</span>)}
-      </span>
-      <span class="muted num">{c.state === 'running' && `Up ${ago(c.started)}`}{c.restarts > 0 && `, ${c.restarts} restarts`}</span>
-      <span class="logs-hint" aria-hidden="true">Logs</span>
+    <>
+      <div class={open ? 'container-row on' : 'container-row'}>
+        <ContainerState c={c} />
+        {/* Covers the whole row, so a click anywhere but on a link or button opens the logs. */}
+        <button class="cname" aria-label={`Logs: ${c.name}`} aria-pressed={open} onClick={() => onLogs(c)}>{c.name}</button>
+        <span class="ports">
+          {t?.hosts.map(h => h.url && c.state === 'running'
+            ? <a key={h.name} class="host" href={h.url} target="_blank" rel="noreferrer">{h.name}</a>
+            : <span key={h.name} class="host muted">{h.name}</span>)}
+          {c.ports.map(p => p.container.endsWith('/tcp')
+            ? <a key={p.host + p.container} href={`http://${location.hostname}:${p.host}`} target="_blank" rel="noreferrer">{p.host}→{p.container.replace('/tcp', '')}</a>
+            : <span key={p.host + p.container}>{p.host}→{p.container}</span>)}
+        </span>
+        <span class="muted num">{c.state === 'running' && `Up ${ago(c.started)}`}{c.restarts > 0 && `, ${c.restarts} restarts`}</span>
+        {t && <button class="quiet traefik-toggle" aria-expanded={showTraefik} aria-label={`Traefik settings: ${c.name}`} onClick={() => setShowTraefik(!showTraefik)}>
+          {t.enabled === false ? 'Traefik off' : 'Traefik'} <span aria-hidden="true">{showTraefik ? '▴' : '▾'}</span></button>}
+        <span class="logs-hint" aria-hidden="true">Logs</span>
+      </div>
+      {t && showTraefik && <TraefikSettings t={t} />}
+    </>
+  )
+}
+
+function TraefikSettings({ t }: { t: Traefik }) {
+  const target = (s: Traefik['services'][number]) => [s.name, s.port && `port ${s.port}`, s.scheme].filter(Boolean).join(', ')
+  // Without a name, Traefik takes the container's only service.
+  const serviceOf = (r: Traefik['routers'][number]) => {
+    const own = t.services.filter(s => s.protocol === r.protocol)
+    return r.service ? own.find(s => s.name.toLowerCase() === r.service.replace(/@docker$/, '').toLowerCase()) : own.length === 1 ? own[0] : undefined
+  }
+  const used = t.routers.map(serviceOf)
+  const spare = t.services.filter(s => !used.includes(s))
+  return (
+    <div class="traefik">
+      {t.enabled === false && <p>Turned off by <code>traefik.enable</code>, so Traefik ignores this container.</p>}
+      {t.enabled === null && <p class="muted">No <code>traefik.enable</code> label, so Traefik's own settings decide whether it uses this container.</p>}
+      {!t.routers.length && t.enabled !== false && <p class="muted">The labels set no router. Traefik then uses its default rule.</p>}
+      <div class="routers">
+        {t.routers.map((r, i) => (
+          <dl key={r.protocol + r.name}>
+            <dt>Router</dt><dd><strong>{r.name}</strong>{r.protocol !== 'http' && ` (${r.protocol.toUpperCase()})`}</dd>
+            {r.protocol !== 'udp' && <><dt>Rule</dt><dd>{r.rule ? <code>{r.rule}</code> : <span class="muted">Traefik's default</span>}</dd></>}
+            <dt>Entrypoints</dt><dd>{r.entrypoints.join(', ') || <span class="muted">Traefik's default</span>}</dd>
+            {r.protocol !== 'udp' && <><dt>TLS</dt><dd>{r.tls ? `On${r.certResolver && `, certificate from ${r.certResolver}`}` : <span class="muted">Not set</span>}</dd></>}
+            {r.middlewares.length > 0 && <><dt>Middlewares</dt><dd>{r.middlewares.join(', ')}</dd></>}
+            {(used[i] || r.service) && <><dt>Service</dt><dd>{used[i] ? target(used[i]!) : r.service}</dd></>}
+          </dl>
+        ))}
+      </div>
+      {(t.network || spare.length > 0) && (
+        <dl>
+          {spare.length > 0 && <><dt>Service</dt><dd>{spare.map(s => <div key={s.protocol + s.name}>{target(s)}</div>)}</dd></>}
+          {t.network && <><dt>Network</dt><dd>{t.network}</dd></>}
+        </dl>
+      )}
     </div>
   )
 }
