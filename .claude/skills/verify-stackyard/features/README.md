@@ -6,6 +6,7 @@ What a user can do in Stackyard, and how to prove each still works. Start with [
 |---|---|
 | [Add and remove stacks](add-stack.md) | the Add dialog, suggestions, the saved list of stacks |
 | [Stack status](stack-status.md) | the overview, badges, live updates, "Changes", name clashes |
+| [Traefik labels](traefik.md) | host name links, the Traefik part of a container, reading labels |
 | [Edit a service in the form](edit-service-form.md) | the form or `yamledit.ts` |
 | [Edit files and save](edit-files-and-save.md) | the editor, `.env`, saving, conflicts, drafts |
 | [Pull and redeploy](pull-and-redeploy.md) | image pulls, redeploys, anything in `internal/compose` |

@@ -79,6 +79,7 @@ ssh -L 8420:127.0.0.1:8420 you@your-server
 - **Pull and redeploy** is `pull`, then `up -d --remove-orphans`. It stops if a pull fails, so a bad tag never takes down what is running. For a single service it leaves orphans alone.
 - **Deploy** is `up -d`. It lists containers the file no longer mentions, but keeps them.
 - **Logs** stream live. Click a container to see its own.
+- **Traefik labels** show on the container that has them: its host names as links, and the rest under **Traefik**. A link uses HTTPS when the router's labels turn on TLS, and HTTP otherwise. Stackyard reads only the labels, not Traefik itself, so it cannot see defaults or routes set elsewhere. It names middlewares but does not show what is in them.
 - **Two stacks cannot share a project name** on one engine. Stackyard refuses to act on the second one, because it would replace the first one's containers.
 - **With `-stacks`, stacks stay in that folder.** A stack's folder, its compose files and its `.env` must be inside it, also after following links. Stackyard does not read, change or run a stack that reaches outside, even one you added before you set the flag. It stays on the dashboard with the reason until you remove it. Files that a compose file pulls in itself, through `include`, `env_file` or `volumes`, are not checked.
 - **Removing a stack** from the dashboard leaves its files and containers alone.
